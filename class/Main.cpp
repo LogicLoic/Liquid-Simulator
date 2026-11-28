@@ -2,7 +2,8 @@
 #include <iostream>
 
 Main::Main(unsigned int width, unsigned int height)
-    : map(width, height)
+    : map(width, height),
+      vertices(sf::PrimitiveType::Points, static_cast<std::size_t>(width) * height)
     {
         int panelWidth = width /4;
         sf::RenderWindow window(
@@ -11,21 +12,30 @@ Main::Main(unsigned int width, unsigned int height)
             sf::State::Windowed
         );
         panel.UpdateLayout(window);
+
+        std::size_t idx = 0;
+        for (unsigned int y = 0; y < height; ++y) {
+            for (unsigned int x = 0; x < width; ++x) {
+                vertices[idx].position = sf::Vector2f(
+                    static_cast<float>(x),
+                    static_cast<float>(y)
+                );
+                ++idx;
+            }
+        }
+
         Loop(window, width, height);
 }
 
 Main::~Main() {}
 
 void Main::NextFrame(sf::RenderWindow& window) {
-    sf::VertexArray vertices(sf::PrimitiveType::Points, map.GetHeight() * map.GetWidth());
     const auto& pixels = map.GetPixels();
-    size_t idx = 0;
-    double transparency;
+    std::size_t idx = 0;
 
-    for (size_t y = 0; y < pixels.size(); ++y) {
-        for (size_t x = 0; x < pixels[y].size(); ++x) {
-            vertices[idx].position = sf::Vector2f(x, y);
-            vertices[idx].color = pixels[y][x].GetColor();
+    for (const auto& row : pixels) {
+        for (const auto& pixel : row) {
+            vertices[idx].color = pixel.GetColor();
             idx++;
         }
     }

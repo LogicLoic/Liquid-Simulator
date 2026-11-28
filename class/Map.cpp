@@ -10,10 +10,6 @@ height(height)
     for (int i = 0; i < height; i++) {
         pixels[i].resize(width);
         pixels_next[i].resize(width);
-        for (int j = 0; j < width; j++) {
-            pixels[i][j] = Pixel();
-            pixels_next[i][j] = Pixel();
-        }
     }
 }
 
@@ -25,21 +21,25 @@ void Map::Update() {
     const int width = this->width;
     const int height = this->height;
 
-    double transparency;
-
-    const int dx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
-    const int dy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
-
-
-    for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++) {
-            pixels_next[y][x].SetAmount(0.0f);
-        }
+    static constexpr int dx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
+    static constexpr int dy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
+    static constexpr float weights[8] = {
+        1.0f, 1.0f, 1.0f, 1.0f, 0.707f, 0.707f, 0.707f, 0.707f
+    };
 
     for (int y = 0; y < height; y++) {
+        auto& nextRow = pixels_next[y];
         for (int x = 0; x < width; x++) {
-            float value = pixels[y][x].GetAmount();
-            sf::Color sourceColor = pixels[y][x].GetColor();
+            nextRow[x].SetAmount(0.0f);
+        }
+    }
+
+    for (int y = 0; y < height; y++) {
+        const auto& sourceRow = pixels[y];
+        for (int x = 0; x < width; x++) {
+            const Pixel& source = sourceRow[x];
+            float value = source.GetAmount();
+            sf::Color sourceColor = source.GetColor();
 
             if (value <= 0.0f)
                 continue;
@@ -53,11 +53,11 @@ void Map::Update() {
                 if (nx < 0 || nx >= width || ny < 0 || ny >= height)
                     continue;
 
-                float weight = (i < 4) ? 1.0f : 0.707f;
-                float amount = value * 0.05f * weight;
+                float amount = value * 0.05f * weights[i];
 
-                float targetAmount = pixels_next[ny][nx].GetAmount();
-                sf::Color targetColor = pixels_next[ny][nx].GetColor();
+                Pixel& target = pixels_next[ny][nx];
+                float targetAmount = target.GetAmount();
+                sf::Color targetColor = target.GetColor();
 
                 if (targetColor != sourceColor) {
                     targetAmount -= amount;
@@ -69,10 +69,10 @@ void Map::Update() {
                     targetAmount += amount;
                 }
 
-                pixels_next[ny][nx].SetAmount(targetAmount);
-                transparency = (pixels_next[ny][nx].GetAmount() / 1000.0) * 255.0;
+                target.SetAmount(targetAmount);
+                double transparency = (targetAmount / 1000.0) * 255.0;
                 if (transparency > 255.0) transparency = 255.0;
-                pixels_next[ny][nx].SetColor(targetColor, transparency);
+                target.SetColor(targetColor, transparency);
 
                 totalDistributed += amount;
             }
@@ -80,11 +80,12 @@ void Map::Update() {
             float remaining = value - totalDistributed;
             if (remaining < 0.0f) remaining = 0.0f;
 
-            float selfAmount = pixels_next[y][x].GetAmount() + remaining;
-            pixels_next[y][x].SetAmount(selfAmount);
-            transparency = (pixels_next[y][x].GetAmount() / 1000.0) * 255.0;
+            Pixel& self = pixels_next[y][x];
+            float selfAmount = self.GetAmount() + remaining;
+            self.SetAmount(selfAmount);
+            double transparency = (selfAmount / 1000.0) * 255.0;
             if (transparency > 255.0) transparency = 255.0;
-            pixels_next[y][x].SetColor(sourceColor, transparency);
+            self.SetColor(sourceColor, transparency);
         }
     }
 

@@ -8,6 +8,7 @@ classDiagram
     class Main{
         -map : Map
         -brush : Brush
+        -panel : Panel
 
         +Main(width : unsigned int, height : unsigned int)
         ~Main()

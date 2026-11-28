@@ -11,7 +11,7 @@ REM Nettoyer l'ancien build
 if exist main.exe del main.exe
 
 REM Compiler tous les fichiers .cpp du projet
-g++ main.cpp class/*.cpp -lsfml-graphics -lsfml-window -lsfml-system -o main.exe
+g++ -O2 main.cpp class/*.cpp -lsfml-graphics -lsfml-window -lsfml-system -o main.exe
 
 if %errorlevel% neq 0 (
     echo Erreur de compilation !
