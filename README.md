@@ -123,3 +123,24 @@ classDiagram
 - [ ] Multiple liquids management
 - [ ] Creating Units
 - [ ] Save/Load
+
+
+## Panel Content :
+- Combobox to choose the current type of liquid
+- Buttons to add and remove types of liquid
+- Textbox to choose RGB of the liquid type to add (eventually a color palette)
+- RadioButtons for :
+    - Create liquid
+    - Remove liquid
+    - Create wall
+- Textbox for liquid amount
+- Radiobuttons for speed
+- Play / Stop buttons
+- Simple text to show the current amount on the pixel under the cursor
+- Simple text to show the total amount of each liquid
+- Clearing buttons
+- Textbox for max threshold for rendering
+- Emitter options :
+    - Amount (Textbox)
+    - Interval (Textbox)
+    - Additional (Checkbox)
