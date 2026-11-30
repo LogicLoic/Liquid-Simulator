@@ -47,7 +47,6 @@ private:
     std::string label;
     std::string value;
     bool focused = false;
-    bool replaceOnNextEdit = false;
 };
 
 class ComboBox : public GUIObject {

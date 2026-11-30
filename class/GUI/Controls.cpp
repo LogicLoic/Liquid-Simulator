@@ -56,7 +56,6 @@ void TextBox::SetValue(std::string newValue) { value = std::move(newValue); }
 const std::string& TextBox::GetValue() const { return value; }
 void TextBox::LoseFocus() {
     focused = false;
-    replaceOnNextEdit = false;
 }
 void TextBox::Draw(sf::RenderTarget& target, const sf::Font& font) const {
     DrawControlBackground(target, position, size, focused ? sf::Color(55, 75, 88) : sf::Color(38, 38, 38));
@@ -66,7 +65,6 @@ void TextBox::Draw(sf::RenderTarget& target, const sf::Font& font) const {
 bool TextBox::HandleEvent(const sf::Event& event, sf::Vector2f mousePosition) {
     if (IsMousePress(event)) {
         focused = Contains(mousePosition);
-        replaceOnNextEdit = focused;
         return focused;
     }
 
@@ -74,22 +72,14 @@ bool TextBox::HandleEvent(const sf::Event& event, sf::Vector2f mousePosition) {
         return false;
 
     if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
-        if (key->code == sf::Keyboard::Key::Backspace) {
-            if (replaceOnNextEdit)
-                value.clear();
-            else if (!value.empty())
-                value.pop_back();
-            replaceOnNextEdit = false;
-        }
+        if (key->code == sf::Keyboard::Key::Backspace && !value.empty())
+            value.pop_back();
         return true;
     }
 
     if (const auto* entered = event.getIf<sf::Event::TextEntered>()) {
         if (entered->unicode >= 32 && entered->unicode <= 126) {
-            if (replaceOnNextEdit)
-                value.clear();
             value.push_back(static_cast<char>(entered->unicode));
-            replaceOnNextEdit = false;
         }
         return true;
     }
