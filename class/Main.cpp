@@ -366,7 +366,7 @@ void Main::Event(sf::RenderWindow&window, bool& isDragging) {
             auto e = event->getIf<sf::Event::MouseButtonPressed>();
             if (e && e->button == sf::Mouse::Button::Left &&
                 !panel.IsInside(e->position.x)) {
-                if (panel.GetToolMode() == Panel::ToolMode::CreateEmitter) {
+                if (panel.GetToolMode() == BrushType::Emitter) {
                     pendingEmitterPosition = e->position;
                     pendingEmitterPlacement = true;
                     isDragging = false;
@@ -385,74 +385,28 @@ void Main::Event(sf::RenderWindow&window, bool& isDragging) {
     }
 }
 
-void Main::ApplyEmitter(const EmitterSource& emitter, unsigned int width, unsigned int height) {
-    if (emitter.x < 0 || emitter.x >= static_cast<int>(width) ||
-        emitter.y < 0 || emitter.y >= static_cast<int>(height))
+void Main::ApplyEmitter(const Emitter& emitter, double amount,
+    unsigned int width, unsigned int height) {
+    const int x = emitter.GetX();
+    const int y = emitter.GetY();
+    if (x < 0 || x >= static_cast<int>(width) ||
+        y < 0 || y >= static_cast<int>(height))
         return;
 
-    Pixel& pixel = map.GetPixels()[emitter.y][emitter.x];
+    Pixel& pixel = map.GetPixels()[y][x];
     pixel.SetWall(false);
-    pixel.SetColor(emitter.color);
-    if (emitter.additional)
-        pixel.SetAmount(pixel.GetAmount() + emitter.amount);
+    pixel.SetColor(emitter.GetColor());
+    if (emitter.GetAdditional())
+        pixel.SetAmount(pixel.GetAmount() + amount);
     else
-        pixel.SetAmount(emitter.amount);
+        pixel.SetAmount(amount);
 }
 
 void Main::UpdateEmitters(double deltaTime, unsigned int width, unsigned int height) {
-    for (EmitterSource& emitter : emitters) {
-        emitter.elapsed += deltaTime;
-        if (emitter.elapsed < emitter.interval)
-            continue;
-
-        const double emissionCount = std::floor(emitter.elapsed / emitter.interval);
-        emitter.elapsed = std::fmod(emitter.elapsed, emitter.interval);
-        if (emitter.additional) {
-            EmitterSource emission = emitter;
-            emission.amount *= emissionCount;
-            ApplyEmitter(emission, width, height);
-        } else {
-            ApplyEmitter(emitter, width, height);
-        }
-    }
-}
-
-void Main::ApplyBrush(int centerX, int centerY, unsigned int width, unsigned int height) {
-    const int brushSize = panel.GetBrushSize();
-    const int firstOffset = -(brushSize - 1) / 2;
-    const int lastOffset = brushSize / 2;
-    const int radius = brushSize / 2;
-    const sf::Color selectedColor = panel.GetSelectedLiquidColor();
-    const Panel::ToolMode mode = panel.GetToolMode();
-
-    for (int offsetY = firstOffset; offsetY <= lastOffset; ++offsetY) {
-        for (int offsetX = firstOffset; offsetX <= lastOffset; ++offsetX) {
-            if (panel.IsCircleBrush() && offsetX * offsetX + offsetY * offsetY > radius * radius)
-                continue;
-            const int x = centerX + offsetX;
-            const int y = centerY + offsetY;
-            if (x < 0 || x >= static_cast<int>(width) || y < 0 || y >= static_cast<int>(height))
-                continue;
-
-            Pixel& pixel = map.GetPixels()[y][x];
-            switch (mode) {
-            case Panel::ToolMode::CreateLiquid:
-                pixel.SetWall(false);
-                pixel.SetColor(selectedColor);
-                pixel.SetAmount(panel.GetBrushAmount());
-                break;
-            case Panel::ToolMode::RemoveLiquid:
-                pixel.SetAmount(0.0);
-                pixel.SetWall(false);
-                break;
-            case Panel::ToolMode::CreateWall:
-                pixel.SetWall(true);
-                pixel.SetColor(sf::Color(110, 110, 110));
-                break;
-            case Panel::ToolMode::CreateEmitter:
-                break;
-            }
-        }
+    for (Emitter& emitter : emitters) {
+        const double amount = emitter.Emit(deltaTime);
+        if (amount > 0.0)
+            ApplyEmitter(emitter, amount, width, height);
     }
 }
 
@@ -518,13 +472,13 @@ void Main::SaveMap(sf::RenderWindow& window) {
 
     const std::uint32_t emitterCount = static_cast<std::uint32_t>(emitters.size());
     written = written && WriteValue(output, emitterCount);
-    for (const EmitterSource& emitter : emitters) {
-        const std::int32_t x = emitter.x;
-        const std::int32_t y = emitter.y;
-        const std::uint8_t additional = emitter.additional ? 1 : 0;
+    for (const Emitter& emitter : emitters) {
+        const std::int32_t x = emitter.GetX();
+        const std::int32_t y = emitter.GetY();
+        const std::uint8_t additional = emitter.GetAdditional() ? 1 : 0;
         written = written && WriteValue(output, x) && WriteValue(output, y) &&
-            WriteColor(output, emitter.color) && WriteValue(output, emitter.amount) &&
-            WriteValue(output, emitter.interval) && WriteValue(output, emitter.elapsed) &&
+            WriteColor(output, emitter.GetColor()) && WriteValue(output, emitter.GetAmount()) &&
+            WriteValue(output, emitter.GetInterval()) && WriteValue(output, emitter.GetElapsed()) &&
             WriteValue(output, additional);
     }
 
@@ -604,29 +558,30 @@ void Main::LoadMap(sf::RenderWindow& window) {
         return;
     }
 
-    std::vector<EmitterSource> loadedEmitters;
+    std::vector<Emitter> loadedEmitters;
     loadedEmitters.reserve(emitterCount);
     for (std::uint32_t i = 0; i < emitterCount; ++i) {
-        EmitterSource emitter{};
         std::int32_t x = 0;
         std::int32_t y = 0;
+        sf::Color color;
+        double amount = 0.0;
+        double interval = 0.0;
+        double elapsed = 0.0;
         std::uint8_t additional = 0;
         if (!ReadValue(input, x) || !ReadValue(input, y) ||
-            !ReadColor(input, emitter.color) || !ReadValue(input, emitter.amount) ||
-            !ReadValue(input, emitter.interval) || !ReadValue(input, emitter.elapsed) ||
+            !ReadColor(input, color) || !ReadValue(input, amount) ||
+            !ReadValue(input, interval) || !ReadValue(input, elapsed) ||
             !ReadValue(input, additional) || x < 0 || y < 0 ||
             x >= static_cast<std::int32_t>(width) ||
             y >= static_cast<std::int32_t>(height) ||
-            !std::isfinite(emitter.amount) || emitter.amount <= 0.0 ||
-            !std::isfinite(emitter.interval) || emitter.interval <= 0.0 ||
-            !std::isfinite(emitter.elapsed) || emitter.elapsed < 0.0 || additional > 1) {
+            !std::isfinite(amount) || amount <= 0.0 ||
+            !std::isfinite(interval) || interval <= 0.0 ||
+            !std::isfinite(elapsed) || elapsed < 0.0 || additional > 1) {
             ShowStateError(window, "The selected save file contains invalid emitter data.");
             return;
         }
-        emitter.x = x;
-        emitter.y = y;
-        emitter.additional = additional != 0;
-        loadedEmitters.push_back(emitter);
+        loadedEmitters.emplace_back(x, y, color, amount, interval,
+            additional != 0, elapsed);
     }
 
     if (input.peek() != std::char_traits<char>::eof()) {
@@ -821,15 +776,14 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
                 pendingEmitterPosition.x < static_cast<int>(width) &&
                 pendingEmitterPosition.y >= 0 &&
                 pendingEmitterPosition.y < static_cast<int>(height)) {
-                emitters.push_back({
+                emitters.emplace_back(
                     pendingEmitterPosition.x,
                     pendingEmitterPosition.y,
                     panel.GetSelectedLiquidColor(),
                     panel.GetEmitterAmount(),
                     panel.GetEmitterInterval(),
-                    0.0,
                     panel.IsEmitterAdditional()
-                });
+                );
             }
             pendingEmitterPlacement = false;
         }
@@ -862,7 +816,9 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
         if (isDragging && !panel.IsInside(pos.x) &&
             pos.x >= 0 && pos.x < static_cast<int>(width) &&
             pos.y >= 0 && pos.y < static_cast<int>(height)) {
-            ApplyBrush(pos.x, pos.y, width, height);
+            brush.RefreshInfos(panel.GetBrushAmount(), panel.GetSelectedLiquidColor(),
+                panel.GetToolMode(), panel.GetBrushSize(), panel.GetBrushShape());
+            brush.Apply(map, pos.x, pos.y);
         }
         NextFrame(window);
         panel.Draw(window);

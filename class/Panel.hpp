@@ -1,6 +1,13 @@
 #pragma once
 
-#include "GUI/Controls.hpp"
+#include "Brush.hpp"
+#include "GUI/Button.hpp"
+#include "GUI/CheckBox.hpp"
+#include "GUI/ComboBox.hpp"
+#include "GUI/Label.hpp"
+#include "GUI/RadioButtonGroup.hpp"
+#include "GUI/SpinBox.hpp"
+#include "GUI/TextBox.hpp"
 #include <SFML/Graphics.hpp>
 #include <string>
 #include <utility>
@@ -13,13 +20,6 @@ struct LiquidDefinition {
 
 class Panel {
 public:
-    enum class ToolMode {
-        CreateLiquid,
-        RemoveLiquid,
-        CreateWall,
-        CreateEmitter
-    };
-
     Panel();
     ~Panel() = default;
 
@@ -28,14 +28,14 @@ public:
     bool HandleEvent(const sf::Event& event, sf::Vector2i mousePosition);
     bool IsInside(int x) const;
 
-    ToolMode GetToolMode() const;
+    BrushType GetToolMode() const;
     sf::Color GetSelectedLiquidColor() const;
     const std::vector<LiquidDefinition>& GetLiquids() const;
     std::size_t GetSelectedLiquidIndex() const;
     void SetLiquids(std::vector<LiquidDefinition> liquids, std::size_t selectedIndex);
     double GetBrushAmount() const;
     int GetBrushSize() const;
-    bool IsCircleBrush() const;
+    BrushShape GetBrushShape() const;
     int GetSpeedMultiplier() const;
     bool IsPlaying() const;
     void SetPlaying(bool playing);

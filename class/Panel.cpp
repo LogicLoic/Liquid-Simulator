@@ -232,8 +232,13 @@ bool Panel::IsInside(int x) const {
     return x >= xOffset;
 }
 
-Panel::ToolMode Panel::GetToolMode() const {
-    return static_cast<ToolMode>(toolModes.GetSelectedIndex());
+BrushType Panel::GetToolMode() const {
+    switch (toolModes.GetSelectedIndex()) {
+    case 1: return BrushType::Erase;
+    case 2: return BrushType::Wall;
+    case 3: return BrushType::Emitter;
+    default: return BrushType::Liquid;
+    }
 }
 
 sf::Color Panel::GetSelectedLiquidColor() const {
@@ -279,8 +284,8 @@ int Panel::GetBrushSize() const {
     return brushSize.GetValue();
 }
 
-bool Panel::IsCircleBrush() const {
-    return brushShape.GetSelectedIndex() == 0;
+BrushShape Panel::GetBrushShape() const {
+    return brushShape.GetSelectedIndex() == 1 ? BrushShape::Square : BrushShape::Circle;
 }
 
 int Panel::GetSpeedMultiplier() const {
