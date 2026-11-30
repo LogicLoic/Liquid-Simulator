@@ -18,6 +18,7 @@ public:
     std::vector<double> Expand() const { return expandAmounts; }
 
     bool isWall() const { return Wall; }
+    void SetWall(bool isWall) { Wall = isWall; if (isWall) amount = 0.0; }
 
     void ExpandCalculate();
 private:

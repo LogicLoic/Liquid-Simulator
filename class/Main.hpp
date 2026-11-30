@@ -5,7 +5,6 @@
 #include <vector>
 #include <SFML/Graphics.hpp>
 #include "Map.hpp"
-#include "Brush.hpp"
 #include "Panel.hpp"
 class Main
 {
@@ -16,11 +15,14 @@ public:
     void Event(sf::RenderWindow&window, bool& isDragging);
     void Loop(sf::RenderWindow& window, unsigned int width, unsigned int height);
 private:
+    void ApplyBrush(int centerX, int centerY, unsigned int width, unsigned int height);
+    void ClearRequestedPixels();
+
     Map map;
     sf::Texture texture;
     sf::Sprite sprite;
     std::vector<std::uint8_t> framePixels;
-    Brush brush;
     Panel panel;
-    double maxAmount = 1000.0;
+    std::uint64_t frameNumber = 0;
+    double emitterElapsed = 0.0;
 };

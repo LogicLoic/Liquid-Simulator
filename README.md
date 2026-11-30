@@ -125,8 +125,8 @@ classDiagram
 - [x] Binding mouse
 - [x] Animation
 - [x] Expansion calculations
-- [ ] Brush & Global Panels
-- [ ] Multiple liquids management
+- [x] Brush & Global Panels
+- [x] Multiple liquids management
 - [ ] Creating Units
 - [ ] Save/Load
 
@@ -139,6 +139,7 @@ classDiagram
     - Create liquid
     - Remove liquid
     - Create wall
+    - Create emitter
 - Textbox for liquid amount
 - Spinbox for brush size
 - Combobox for brush shape

@@ -1,19 +1,90 @@
 #pragma once
+
+#include "GUI/Controls.hpp"
 #include <SFML/Graphics.hpp>
+#include <string>
+#include <utility>
+#include <vector>
+
+struct LiquidDefinition {
+    std::string name;
+    sf::Color color;
+};
 
 class Panel {
 public:
+    enum class ToolMode {
+        CreateLiquid,
+        RemoveLiquid,
+        CreateWall,
+        CreateEmitter
+    };
+
     Panel();
-    ~Panel();
+    ~Panel() = default;
 
     void UpdateLayout(sf::RenderWindow& window);
     void Draw(sf::RenderWindow& window);
-    
+    bool HandleEvent(const sf::Event& event, sf::Vector2i mousePosition);
     bool IsInside(int x) const;
 
-private:
-    sf::RectangleShape background;
+    ToolMode GetToolMode() const;
+    sf::Color GetSelectedLiquidColor() const;
+    const std::vector<LiquidDefinition>& GetLiquids() const;
+    double GetBrushAmount() const;
+    int GetBrushSize() const;
+    bool IsCircleBrush() const;
+    int GetSpeedMultiplier() const;
+    bool IsPlaying() const;
+    double GetMaxRenderingAmount() const;
+    double GetEmitterAmount() const;
+    double GetEmitterInterval() const;
+    bool IsEmitterAdditional() const;
+    bool ConsumeClearAll();
+    bool ConsumeClearSelected();
+    void SetPixelAmount(double amount, bool isWall);
+    void SetLiquidTotals(const std::vector<std::pair<std::string, double>>& totals);
 
-    float width;
-    float xOffset;
+private:
+    void LayoutControls();
+    std::vector<GUIObject*> GetControls();
+    void AddLiquidFromInput();
+    void RemoveSelectedLiquid();
+    void UpdateValidationStatus();
+    static bool ParseRgb(const std::string& value, sf::Color& color);
+    static bool ParsePositiveNumber(const std::string& value, double& result);
+
+    sf::Font font;
+    sf::RectangleShape background;
+    float width = 0.0f;
+    float height = 0.0f;
+    float xOffset = 0.0f;
+    float scrollOffset = 0.0f;
+    float contentHeight = 0.0f;
+    bool playing = true;
+    bool clearAllRequested = false;
+    bool clearSelectedRequested = false;
+    std::vector<LiquidDefinition> liquids;
+
+    Label title;
+    Label inputStatusLabel;
+    ComboBox liquidSelector;
+    Button addLiquidButton;
+    Button removeLiquidButton;
+    TextBox rgbTextBox;
+    RadioButtonGroup toolModes;
+    TextBox amountTextBox;
+    SpinBox brushSize;
+    ComboBox brushShape;
+    RadioButtonGroup speed;
+    Button playButton;
+    Button stopButton;
+    Label pixelAmountLabel;
+    Label liquidTotalsLabel;
+    Button clearAllButton;
+    Button clearSelectedButton;
+    TextBox maxAmountTextBox;
+    TextBox emitterAmountTextBox;
+    TextBox emitterIntervalTextBox;
+    CheckBox emitterAdditional;
 };

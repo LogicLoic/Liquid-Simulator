@@ -31,6 +31,12 @@ void Map::Update() {
     for (int y = 0; y < height; y++) {
         auto& nextRow = pixels_next[y];
         for (int x = 0; x < width; x++) {
+            if (pixels[y][x].isWall()) {
+                nextRow[x].SetWall(true);
+                nextRow[x].SetColor(sf::Color(110, 110, 110));
+                continue;
+            }
+
             float targetAmount = 0.0f;
             sf::Color targetColor = nextRow[x].GetColor();
 
@@ -43,6 +49,8 @@ void Map::Update() {
                 const auto& sourceRow = pixels[sourceY];
                 for (int sourceX = firstSourceX; sourceX <= lastSourceX; sourceX++) {
                     const Pixel& source = sourceRow[sourceX];
+                    if (source.isWall())
+                        continue;
                     const float value = static_cast<float>(source.GetAmount());
                     if (value <= 0.0f)
                         continue;
@@ -85,6 +93,7 @@ void Map::Update() {
 
             nextRow[x].SetAmount(targetAmount);
             nextRow[x].SetColor(targetColor);
+            nextRow[x].SetWall(false);
         }
     }
 
