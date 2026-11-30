@@ -35,7 +35,12 @@ void Main::NextFrame(sf::RenderWindow& window) {
 
     for (const auto& row : pixels) {
         for (const auto& pixel : row) {
-            vertices[idx].color = pixel.GetColor();
+            sf::Color color = pixel.GetColor();
+            double intensity = pixel.GetAmount() / maxAmount;
+            if (intensity < 0.0) intensity = 0.0;
+            if (intensity > 1.0) intensity = 1.0;
+            color.a = static_cast<decltype(color.a)>(intensity * 255.0);
+            vertices[idx].color = color;
             idx++;
         }
     }
@@ -99,9 +104,7 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
 
                 if (y >= 0 && y < height) {
                     map.GetPixels()[y][x].SetAmount(brush.GetAmount());
-                    double transparency = (brush.GetAmount() / maxAmount) * 255.0;
-                    if (transparency > 255.0) transparency = 255.0;
-                    map.GetPixels()[y][x].SetColor(brush.GetColor(), transparency);
+                    map.GetPixels()[y][x].SetColor(brush.GetColor());
                 }
             }
         }

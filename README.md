@@ -134,6 +134,8 @@ classDiagram
     - Remove liquid
     - Create wall
 - Textbox for liquid amount
+- Spinbox for brush size
+- Combobox for brush shape
 - Radiobuttons for speed
 - Play / Stop buttons
 - Simple text to show the current amount on the pixel under the cursor

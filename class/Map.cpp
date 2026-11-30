@@ -70,9 +70,7 @@ void Map::Update() {
                 }
 
                 target.SetAmount(targetAmount);
-                double transparency = (targetAmount / 1000.0) * 255.0;
-                if (transparency > 255.0) transparency = 255.0;
-                target.SetColor(targetColor, transparency);
+                target.SetColor(targetColor);
 
                 totalDistributed += amount;
             }
@@ -83,9 +81,7 @@ void Map::Update() {
             Pixel& self = pixels_next[y][x];
             float selfAmount = self.GetAmount() + remaining;
             self.SetAmount(selfAmount);
-            double transparency = (selfAmount / 1000.0) * 255.0;
-            if (transparency > 255.0) transparency = 255.0;
-            self.SetColor(sourceColor, transparency);
+            self.SetColor(sourceColor);
         }
     }
 
