@@ -128,13 +128,13 @@ classDiagram
 - [x] Brush & Global Panels
 - [x] Multiple liquids management
 - [ ] Creating Units
-- [ ] Save/Load
+- [x] Save/Load
 
 
 ## Panel Content :
 - Combobox to choose the current type of liquid
 - Buttons to add and remove types of liquid
-- Textbox to choose RGB of the liquid type to add (eventually a color palette)
+- Button to choose a liquid color
 - RadioButtons for :
     - Create liquid
     - Remove liquid
@@ -148,6 +148,7 @@ classDiagram
 - Simple text to show the current amount on the pixel under the cursor
 - Simple text to show the total amount of each liquid
 - Clearing buttons
+- Save and load buttons for the complete simulation state (`.lsim` files)
 - Textbox for max threshold for rendering
 - Emitter options :
     - Amount (Textbox)

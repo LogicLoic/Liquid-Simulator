@@ -31,11 +31,14 @@ public:
     ToolMode GetToolMode() const;
     sf::Color GetSelectedLiquidColor() const;
     const std::vector<LiquidDefinition>& GetLiquids() const;
+    std::size_t GetSelectedLiquidIndex() const;
+    void SetLiquids(std::vector<LiquidDefinition> liquids, std::size_t selectedIndex);
     double GetBrushAmount() const;
     int GetBrushSize() const;
     bool IsCircleBrush() const;
     int GetSpeedMultiplier() const;
     bool IsPlaying() const;
+    void SetPlaying(bool playing);
     double GetMaxRenderingAmount() const;
     double GetEmitterAmount() const;
     double GetEmitterInterval() const;
@@ -44,6 +47,8 @@ public:
     bool ConsumeClearSelected();
     bool ConsumeClearEmitters();
     bool ConsumeFrameAdvance();
+    bool ConsumeSaveRequest();
+    bool ConsumeLoadRequest();
     void SetPixelAmount(double amount, bool isWall, sf::Color color);
     void SetLiquidTotals(const std::vector<LiquidDefinition>& definitions,
         const std::vector<double>& totals);
@@ -69,6 +74,8 @@ private:
     bool clearSelectedRequested = false;
     bool clearEmittersRequested = false;
     bool frameAdvanceRequested = false;
+    bool saveRequested = false;
+    bool loadRequested = false;
     std::vector<LiquidDefinition> liquids;
 
     Label title;
@@ -92,6 +99,8 @@ private:
     Button clearAllButton;
     Button clearSelectedButton;
     Button clearEmittersButton;
+    Button saveButton;
+    Button loadButton;
     TextBox maxAmountTextBox;
     TextBox emitterAmountTextBox;
     TextBox emitterIntervalTextBox;

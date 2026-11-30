@@ -118,6 +118,8 @@ Panel::Panel()
       clearAllButton("Clear all"),
       clearSelectedButton("Clear selected"),
       clearEmittersButton("Clear emitters"),
+      saveButton("Save"),
+      loadButton("Load"),
       maxAmountTextBox("Max threshold", "1000"),
       emitterAmountTextBox("Emitter amount", "100"),
       emitterIntervalTextBox("Emitter interval (s)", "1"),
@@ -213,6 +215,10 @@ bool Panel::HandleEvent(const sf::Event& event, sf::Vector2i mousePosition) {
         clearSelectedRequested = true;
     if (clearEmittersButton.HandleEvent(event, panelMouse))
         clearEmittersRequested = true;
+    if (saveButton.HandleEvent(event, panelMouse))
+        saveRequested = true;
+    if (loadButton.HandleEvent(event, panelMouse))
+        loadRequested = true;
 
     UpdateValidationStatus();
     return handled || IsInside(mousePosition.x);
@@ -233,6 +239,18 @@ sf::Color Panel::GetSelectedLiquidColor() const {
 
 const std::vector<LiquidDefinition>& Panel::GetLiquids() const {
     return liquids;
+}
+
+std::size_t Panel::GetSelectedLiquidIndex() const {
+    return liquidSelector.GetSelectedIndex();
+}
+
+void Panel::SetLiquids(std::vector<LiquidDefinition> definitions, std::size_t selectedIndex) {
+    liquids = std::move(definitions);
+    liquidSelector.SetOptions(LiquidNames(liquids));
+    liquidSelector.SetSelectedIndex(selectedIndex);
+    liquidAmountLabels.clear();
+    LayoutControls();
 }
 
 bool Panel::ParsePositiveNumber(const std::string& value, double& result) {
@@ -271,6 +289,10 @@ int Panel::GetSpeedMultiplier() const {
 
 bool Panel::IsPlaying() const {
     return playing;
+}
+
+void Panel::SetPlaying(bool value) {
+    playing = value;
 }
 
 double Panel::GetMaxRenderingAmount() const {
@@ -313,6 +335,18 @@ bool Panel::ConsumeClearEmitters() {
 bool Panel::ConsumeFrameAdvance() {
     const bool requested = frameAdvanceRequested;
     frameAdvanceRequested = false;
+    return requested;
+}
+
+bool Panel::ConsumeSaveRequest() {
+    const bool requested = saveRequested;
+    saveRequested = false;
+    return requested;
+}
+
+bool Panel::ConsumeLoadRequest() {
+    const bool requested = loadRequested;
+    loadRequested = false;
     return requested;
 }
 
@@ -423,6 +457,12 @@ void Panel::LayoutControls() {
     clearEmittersButton.SetSize({controlWidth, 22.0f});
     y += 22.0f + gap;
 
+    saveButton.SetPosition({left, y});
+    saveButton.SetSize({halfWidth, 22.0f});
+    loadButton.SetPosition({left + halfWidth + 4.0f, y});
+    loadButton.SetSize({halfWidth, 22.0f});
+    y += 22.0f + gap;
+
     maxAmountTextBox.SetPosition({left, y});
     maxAmountTextBox.SetSize({controlWidth, 22.0f});
     y += 22.0f + gap;
@@ -446,7 +486,8 @@ std::vector<GUIObject*> Panel::GetControls() {
         &title, &inputStatusLabel, &liquidSelector, &addLiquidButton, &removeLiquidButton, &colorButton,
         &toolModes, &amountTextBox, &brushSize, &brushShape, &speed,
         &playButton, &stopButton, &stepButton, &pixelAmountLabel, &liquidTotalsLabel,
-        &clearAllButton, &clearSelectedButton, &clearEmittersButton, &maxAmountTextBox,
+        &clearAllButton, &clearSelectedButton, &clearEmittersButton, &saveButton, &loadButton,
+        &maxAmountTextBox,
         &emitterAmountTextBox, &emitterIntervalTextBox, &emitterAdditional
     };
     for (Label& label : liquidAmountLabels)

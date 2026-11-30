@@ -29,6 +29,8 @@ private:
     void ApplyEmitter(const EmitterSource& emitter, unsigned int width, unsigned int height);
     void UpdateEmitters(double deltaTime, unsigned int width, unsigned int height);
     void ClearRequestedPixels();
+    void SaveMap(sf::RenderWindow& window);
+    void LoadMap(sf::RenderWindow& window);
 
     Map map;
     sf::Texture texture;
