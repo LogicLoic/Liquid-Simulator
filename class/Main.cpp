@@ -1,4 +1,5 @@
 #include "Main.hpp"
+#include <cmath>
 
 Main::Main(unsigned int width, unsigned int height)
     : map(width, height),
@@ -84,8 +85,15 @@ void Main::Event(sf::RenderWindow&window, bool& isDragging) {
 
         if (event->is<sf::Event::MouseButtonPressed>()) {
             auto e = event->getIf<sf::Event::MouseButtonPressed>();
-            if (e && e->button == sf::Mouse::Button::Left && !panel.IsInside(mousePosition.x)) {
-                isDragging = true;
+            if (e && e->button == sf::Mouse::Button::Left &&
+                !panel.IsInside(e->position.x)) {
+                if (panel.GetToolMode() == Panel::ToolMode::CreateEmitter) {
+                    pendingEmitterPosition = e->position;
+                    pendingEmitterPlacement = true;
+                    isDragging = false;
+                } else {
+                    isDragging = true;
+                }
             }
         }
 
@@ -94,6 +102,52 @@ void Main::Event(sf::RenderWindow&window, bool& isDragging) {
             if (e && e->button == sf::Mouse::Button::Left) {
                 isDragging = false;
             }
+        }
+    }
+}
+
+void Main::ApplyEmitter(const EmitterSource& emitter, unsigned int width, unsigned int height) {
+    const int brushSize = panel.GetBrushSize();
+    const int firstOffset = -(brushSize - 1) / 2;
+    const int lastOffset = brushSize / 2;
+    const int radius = brushSize / 2;
+
+    for (int offsetY = firstOffset; offsetY <= lastOffset; ++offsetY) {
+        for (int offsetX = firstOffset; offsetX <= lastOffset; ++offsetX) {
+            if (panel.IsCircleBrush() && offsetX * offsetX + offsetY * offsetY > radius * radius)
+                continue;
+            const int x = emitter.x + offsetX;
+            const int y = emitter.y + offsetY;
+            if (x < 0 || x >= static_cast<int>(width) ||
+                y < 0 || y >= static_cast<int>(height))
+                continue;
+
+            Pixel& pixel = map.GetPixels()[y][x];
+            pixel.SetWall(false);
+            pixel.SetColor(emitter.color);
+            if (emitter.additional)
+                pixel.SetAmount(pixel.GetAmount() + emitter.amount);
+            else
+                pixel.SetAmount(emitter.amount);
+        }
+    }
+}
+
+void Main::UpdateEmitters(double deltaTime, unsigned int width, unsigned int height) {
+    for (EmitterSource& emitter : emitters) {
+        emitter.elapsed += deltaTime;
+        if (emitter.elapsed < emitter.interval)
+            continue;
+
+        const double emissionCount = std::floor(emitter.elapsed / emitter.interval);
+        emitter.elapsed = std::fmod(emitter.elapsed, emitter.interval);
+        if (emitter.additional) {
+            EmitterSource emission = emitter;
+            emission.amount *= emissionCount;
+            emission.additional = false;
+            ApplyEmitter(emission, width, height);
+        } else {
+            ApplyEmitter(emitter, width, height);
         }
     }
 }
@@ -131,12 +185,6 @@ void Main::ApplyBrush(int centerX, int centerY, unsigned int width, unsigned int
                 pixel.SetColor(sf::Color(110, 110, 110));
                 break;
             case Panel::ToolMode::CreateEmitter:
-                pixel.SetWall(false);
-                pixel.SetColor(selectedColor);
-                if (panel.IsEmitterAdditional())
-                    pixel.SetAmount(pixel.GetAmount() + panel.GetEmitterAmount());
-                else
-                    pixel.SetAmount(panel.GetEmitterAmount());
                 break;
             }
         }
@@ -174,7 +222,6 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
 
         float deltaTime = clock.restart().asSeconds();
         timer += deltaTime;
-        emitterElapsed += deltaTime;
         frameCount++;
         ++frameNumber;
 
@@ -189,6 +236,24 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
         }
 
         ClearRequestedPixels();
+        if (pendingEmitterPlacement) {
+            if (pendingEmitterPosition.x >= 0 &&
+                pendingEmitterPosition.x < static_cast<int>(width) &&
+                pendingEmitterPosition.y >= 0 &&
+                pendingEmitterPosition.y < static_cast<int>(height)) {
+                emitters.push_back({
+                    pendingEmitterPosition.x,
+                    pendingEmitterPosition.y,
+                    panel.GetSelectedLiquidColor(),
+                    panel.GetEmitterAmount(),
+                    panel.GetEmitterInterval(),
+                    0.0,
+                    panel.IsEmitterAdditional()
+                });
+            }
+            pendingEmitterPlacement = false;
+        }
+
         const sf::Vector2i pos = sf::Mouse::getPosition(window);
         if (pos.x >= 0 && pos.x < static_cast<int>(width) &&
             pos.y >= 0 && pos.y < static_cast<int>(height)) {
@@ -206,20 +271,13 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
                 for (int update = 0; update < speedMultiplier; ++update)
                     map.Update();
             }
+            UpdateEmitters(deltaTime, width, height);
         }
 
         if (isDragging && !panel.IsInside(pos.x) &&
             pos.x >= 0 && pos.x < static_cast<int>(width) &&
             pos.y >= 0 && pos.y < static_cast<int>(height)) {
-            const Panel::ToolMode mode = panel.GetToolMode();
-            if (mode == Panel::ToolMode::CreateEmitter) {
-                if (emitterElapsed >= panel.GetEmitterInterval()) {
-                    ApplyBrush(pos.x, pos.y, width, height);
-                    emitterElapsed = 0.0;
-                }
-            } else {
-                ApplyBrush(pos.x, pos.y, width, height);
-            }
+            ApplyBrush(pos.x, pos.y, width, height);
         }
         NextFrame(window);
         panel.Draw(window);
