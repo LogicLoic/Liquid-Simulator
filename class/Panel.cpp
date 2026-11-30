@@ -47,10 +47,12 @@ Panel::Panel()
       speed({"Slow", "Normal", "Fast"}, 1),
       playButton("Play"),
       stopButton("Stop"),
+      stepButton("Step"),
       pixelAmountLabel("Pixel under cursor: 0"),
       liquidTotalsLabel("Liquid totals:"),
       clearAllButton("Clear all"),
       clearSelectedButton("Clear selected"),
+      clearEmittersButton("Clear emitters"),
       maxAmountTextBox("Max threshold", "1000"),
       emitterAmountTextBox("Emitter amount", "100"),
       emitterIntervalTextBox("Emitter interval (s)", "1"),
@@ -130,10 +132,14 @@ bool Panel::HandleEvent(const sf::Event& event, sf::Vector2i mousePosition) {
         playing = true;
     if (stopButton.HandleEvent(event, panelMouse))
         playing = false;
+    if (stepButton.HandleEvent(event, panelMouse) && !playing)
+        frameAdvanceRequested = true;
     if (clearAllButton.HandleEvent(event, panelMouse))
         clearAllRequested = true;
     if (clearSelectedButton.HandleEvent(event, panelMouse))
         clearSelectedRequested = true;
+    if (clearEmittersButton.HandleEvent(event, panelMouse))
+        clearEmittersRequested = true;
 
     UpdateValidationStatus();
     return handled || IsInside(mousePosition.x);
@@ -225,7 +231,20 @@ bool Panel::ConsumeClearSelected() {
     return requested;
 }
 
-void Panel::SetPixelAmount(double amount, bool isWall) {
+bool Panel::ConsumeClearEmitters() {
+    const bool requested = clearEmittersRequested;
+    clearEmittersRequested = false;
+    return requested;
+}
+
+bool Panel::ConsumeFrameAdvance() {
+    const bool requested = frameAdvanceRequested;
+    frameAdvanceRequested = false;
+    return requested;
+}
+
+void Panel::SetPixelAmount(double amount, bool isWall, sf::Color color) {
+    pixelAmountLabel.SetColor(color);
     if (isWall) {
         pixelAmountLabel.SetText("Pixel under cursor: wall");
         return;
@@ -235,12 +254,17 @@ void Panel::SetPixelAmount(double amount, bool isWall) {
     pixelAmountLabel.SetText(text.str());
 }
 
-void Panel::SetLiquidTotals(const std::vector<std::pair<std::string, double>>& totals) {
-    std::ostringstream text;
-    text << "Liquid totals:";
-    for (const auto& liquid : totals)
-        text << '\n' << liquid.first << ": " << std::fixed << std::setprecision(1) << liquid.second;
-    liquidTotalsLabel.SetText(text.str());
+void Panel::SetLiquidTotals(const std::vector<LiquidDefinition>& definitions,
+    const std::vector<double>& totals) {
+    const std::size_t count = std::min(definitions.size(), totals.size());
+    liquidAmountLabels.resize(count);
+    liquidTotalsLabel.SetText("Liquid totals:");
+    for (std::size_t i = 0; i < count; ++i) {
+        std::ostringstream text;
+        text << definitions[i].name << ": " << std::fixed << std::setprecision(1) << totals[i];
+        liquidAmountLabels[i].SetText(text.str());
+        liquidAmountLabels[i].SetColor(definitions[i].color);
+    }
     LayoutControls();
 }
 
@@ -295,9 +319,12 @@ void Panel::LayoutControls() {
     y += 17.0f * 3.0f + gap;
 
     playButton.SetPosition({left, y});
-    playButton.SetSize({halfWidth, 22.0f});
-    stopButton.SetPosition({left + halfWidth + 4.0f, y});
-    stopButton.SetSize({halfWidth, 22.0f});
+    const float thirdWidth = (controlWidth - 8.0f) / 3.0f;
+    playButton.SetSize({thirdWidth, 22.0f});
+    stopButton.SetPosition({left + thirdWidth + 4.0f, y});
+    stopButton.SetSize({thirdWidth, 22.0f});
+    stepButton.SetPosition({left + (thirdWidth + 4.0f) * 2.0f, y});
+    stepButton.SetSize({thirdWidth, 22.0f});
     y += 25.0f;
 
     pixelAmountLabel.SetPosition({left, y});
@@ -305,14 +332,22 @@ void Panel::LayoutControls() {
     y += 19.0f;
 
     liquidTotalsLabel.SetPosition({left, y});
-    const float totalsHeight = std::max(31.0f, 14.0f * static_cast<float>(liquids.size() + 1));
-    liquidTotalsLabel.SetSize({controlWidth, totalsHeight});
-    y += totalsHeight + gap;
+    liquidTotalsLabel.SetSize({controlWidth, 17.0f});
+    y += 17.0f;
+    for (std::size_t i = 0; i < liquidAmountLabels.size(); ++i) {
+        liquidAmountLabels[i].SetPosition({left, y + 14.0f * static_cast<float>(i)});
+        liquidAmountLabels[i].SetSize({controlWidth, 14.0f});
+    }
+    y += 14.0f * static_cast<float>(liquids.size()) + gap;
 
     clearAllButton.SetPosition({left, y});
     clearAllButton.SetSize({halfWidth, 22.0f});
     clearSelectedButton.SetPosition({left + halfWidth + 4.0f, y});
     clearSelectedButton.SetSize({halfWidth, 22.0f});
+    y += 22.0f + gap;
+
+    clearEmittersButton.SetPosition({left, y});
+    clearEmittersButton.SetSize({controlWidth, 22.0f});
     y += 22.0f + gap;
 
     maxAmountTextBox.SetPosition({left, y});
@@ -334,13 +369,16 @@ void Panel::LayoutControls() {
 }
 
 std::vector<GUIObject*> Panel::GetControls() {
-    return {
+    std::vector<GUIObject*> controls = {
         &title, &inputStatusLabel, &liquidSelector, &addLiquidButton, &removeLiquidButton, &rgbTextBox,
         &toolModes, &amountTextBox, &brushSize, &brushShape, &speed,
-        &playButton, &stopButton, &pixelAmountLabel, &liquidTotalsLabel,
-        &clearAllButton, &clearSelectedButton, &maxAmountTextBox,
+        &playButton, &stopButton, &stepButton, &pixelAmountLabel, &liquidTotalsLabel,
+        &clearAllButton, &clearSelectedButton, &clearEmittersButton, &maxAmountTextBox,
         &emitterAmountTextBox, &emitterIntervalTextBox, &emitterAdditional
     };
+    for (Label& label : liquidAmountLabels)
+        controls.push_back(&label);
+    return controls;
 }
 
 void Panel::AddLiquidFromInput() {

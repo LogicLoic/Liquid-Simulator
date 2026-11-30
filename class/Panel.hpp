@@ -42,8 +42,11 @@ public:
     bool IsEmitterAdditional() const;
     bool ConsumeClearAll();
     bool ConsumeClearSelected();
-    void SetPixelAmount(double amount, bool isWall);
-    void SetLiquidTotals(const std::vector<std::pair<std::string, double>>& totals);
+    bool ConsumeClearEmitters();
+    bool ConsumeFrameAdvance();
+    void SetPixelAmount(double amount, bool isWall, sf::Color color);
+    void SetLiquidTotals(const std::vector<LiquidDefinition>& definitions,
+        const std::vector<double>& totals);
 
 private:
     void LayoutControls();
@@ -64,6 +67,8 @@ private:
     bool playing = true;
     bool clearAllRequested = false;
     bool clearSelectedRequested = false;
+    bool clearEmittersRequested = false;
+    bool frameAdvanceRequested = false;
     std::vector<LiquidDefinition> liquids;
 
     Label title;
@@ -79,10 +84,13 @@ private:
     RadioButtonGroup speed;
     Button playButton;
     Button stopButton;
+    Button stepButton;
     Label pixelAmountLabel;
     Label liquidTotalsLabel;
+    std::vector<Label> liquidAmountLabels;
     Button clearAllButton;
     Button clearSelectedButton;
+    Button clearEmittersButton;
     TextBox maxAmountTextBox;
     TextBox emitterAmountTextBox;
     TextBox emitterIntervalTextBox;

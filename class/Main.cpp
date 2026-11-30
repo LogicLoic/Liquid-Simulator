@@ -64,11 +64,7 @@ void Main::NextFrame(sf::RenderWindow& window) {
     texture.update(framePixels.data());
     window.draw(sprite);
 
-    std::vector<std::pair<std::string, double>> liquidTotals;
-    liquidTotals.reserve(liquids.size());
-    for (std::size_t i = 0; i < liquids.size(); ++i)
-        liquidTotals.emplace_back(liquids[i].name, totals[i]);
-    panel.SetLiquidTotals(liquidTotals);
+    panel.SetLiquidTotals(liquids, totals);
 }
 
 void Main::Event(sf::RenderWindow&window, bool& isDragging) {
@@ -107,30 +103,17 @@ void Main::Event(sf::RenderWindow&window, bool& isDragging) {
 }
 
 void Main::ApplyEmitter(const EmitterSource& emitter, unsigned int width, unsigned int height) {
-    const int brushSize = panel.GetBrushSize();
-    const int firstOffset = -(brushSize - 1) / 2;
-    const int lastOffset = brushSize / 2;
-    const int radius = brushSize / 2;
+    if (emitter.x < 0 || emitter.x >= static_cast<int>(width) ||
+        emitter.y < 0 || emitter.y >= static_cast<int>(height))
+        return;
 
-    for (int offsetY = firstOffset; offsetY <= lastOffset; ++offsetY) {
-        for (int offsetX = firstOffset; offsetX <= lastOffset; ++offsetX) {
-            if (panel.IsCircleBrush() && offsetX * offsetX + offsetY * offsetY > radius * radius)
-                continue;
-            const int x = emitter.x + offsetX;
-            const int y = emitter.y + offsetY;
-            if (x < 0 || x >= static_cast<int>(width) ||
-                y < 0 || y >= static_cast<int>(height))
-                continue;
-
-            Pixel& pixel = map.GetPixels()[y][x];
-            pixel.SetWall(false);
-            pixel.SetColor(emitter.color);
-            if (emitter.additional)
-                pixel.SetAmount(pixel.GetAmount() + emitter.amount);
-            else
-                pixel.SetAmount(emitter.amount);
-        }
-    }
+    Pixel& pixel = map.GetPixels()[emitter.y][emitter.x];
+    pixel.SetWall(false);
+    pixel.SetColor(emitter.color);
+    if (emitter.additional)
+        pixel.SetAmount(pixel.GetAmount() + emitter.amount);
+    else
+        pixel.SetAmount(emitter.amount);
 }
 
 void Main::UpdateEmitters(double deltaTime, unsigned int width, unsigned int height) {
@@ -144,7 +127,6 @@ void Main::UpdateEmitters(double deltaTime, unsigned int width, unsigned int hei
         if (emitter.additional) {
             EmitterSource emission = emitter;
             emission.amount *= emissionCount;
-            emission.additional = false;
             ApplyEmitter(emission, width, height);
         } else {
             ApplyEmitter(emitter, width, height);
@@ -236,6 +218,11 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
         }
 
         ClearRequestedPixels();
+        if (panel.ConsumeClearEmitters()) {
+            emitters.clear();
+            pendingEmitterPlacement = false;
+        }
+
         if (pendingEmitterPlacement) {
             if (pendingEmitterPosition.x >= 0 &&
                 pendingEmitterPosition.x < static_cast<int>(width) &&
@@ -258,10 +245,12 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
         if (pos.x >= 0 && pos.x < static_cast<int>(width) &&
             pos.y >= 0 && pos.y < static_cast<int>(height)) {
             const Pixel& hoveredPixel = map.GetPixels()[pos.y][pos.x];
-            panel.SetPixelAmount(hoveredPixel.GetAmount(), hoveredPixel.isWall());
+            panel.SetPixelAmount(hoveredPixel.GetAmount(), hoveredPixel.isWall(),
+                hoveredPixel.GetColor());
         } else {
-            panel.SetPixelAmount(0.0, false);
+            panel.SetPixelAmount(0.0, false, sf::Color::White);
         }
+        const bool advanceFrame = panel.ConsumeFrameAdvance();
         if (panel.IsPlaying()) {
             const int speedMultiplier = panel.GetSpeedMultiplier();
             if (speedMultiplier == 0) {
@@ -272,6 +261,9 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
                     map.Update();
             }
             UpdateEmitters(deltaTime, width, height);
+        } else if (advanceFrame) {
+            map.Update();
+            UpdateEmitters(1.0 / 60.0, width, height);
         }
 
         if (isDragging && !panel.IsInside(pos.x) &&
