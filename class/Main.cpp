@@ -731,6 +731,7 @@ void Main::ImportImage(sf::RenderWindow& window) {
 
 void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int height) {
     bool isDragging = false;
+    sf::Vector2i previewCenter(static_cast<int>(width / 2), static_cast<int>(height / 2));
 
     sf::Clock clock;
     int frameCount = 0;
@@ -791,6 +792,7 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
         const sf::Vector2i pos = sf::Mouse::getPosition(window);
         if (pos.x >= 0 && pos.x < static_cast<int>(width) &&
             pos.y >= 0 && pos.y < static_cast<int>(height)) {
+            previewCenter = pos;
             const Pixel& hoveredPixel = map.GetPixels()[pos.y][pos.x];
             panel.SetPixelAmount(hoveredPixel.GetAmount(), hoveredPixel.isWall(),
                 hoveredPixel.GetColor());
@@ -821,7 +823,7 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
             brush.Apply(map, pos.x, pos.y);
         }
         NextFrame(window);
-        panel.Draw(window);
+        panel.Draw(window, texture, previewCenter);
         window.display();
     }
 }

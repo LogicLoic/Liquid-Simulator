@@ -150,6 +150,7 @@ classDiagram
 - Radiobuttons for speed
 - Play / Stop buttons
 - Simple text to show the current amount on the pixel under the cursor
+- Zoomed cursor preview with a slider to adjust magnification
 - Simple text to show the total amount of each liquid
 - Clearing buttons
 - Save and load buttons for the complete simulation state (`.lsim` files)

@@ -6,6 +6,7 @@
 #include "GUI/ComboBox.hpp"
 #include "GUI/Label.hpp"
 #include "GUI/RadioButtonGroup.hpp"
+#include "GUI/Slider.hpp"
 #include "GUI/SpinBox.hpp"
 #include "GUI/TextBox.hpp"
 #include <SFML/Graphics.hpp>
@@ -24,7 +25,8 @@ public:
     ~Panel() = default;
 
     void UpdateLayout(sf::RenderWindow& window);
-    void Draw(sf::RenderWindow& window);
+    void Draw(sf::RenderWindow& window, const sf::Texture& mapTexture,
+        sf::Vector2i previewCenter);
     bool HandleEvent(const sf::Event& event, sf::Vector2i mousePosition);
     bool IsInside(int x) const;
 
@@ -57,6 +59,8 @@ public:
 
 private:
     void LayoutControls();
+    void DrawZoomPreview(sf::RenderWindow& window, const sf::Texture& mapTexture,
+        sf::Vector2i previewCenter) const;
     std::vector<GUIObject*> GetControls();
     void AddLiquidFromInput();
     void RemoveSelectedLiquid();
@@ -71,6 +75,8 @@ private:
     float xOffset = 0.0f;
     float scrollOffset = 0.0f;
     float contentHeight = 0.0f;
+    sf::Vector2f zoomPreviewPosition;
+    sf::Vector2f zoomPreviewSize;
     bool playing = true;
     bool clearAllRequested = false;
     bool clearSelectedRequested = false;
@@ -97,6 +103,8 @@ private:
     Button stopButton;
     Button stepButton;
     Label pixelAmountLabel;
+    Slider zoomSlider;
+    Label zoomPreviewLabel;
     Label liquidTotalsLabel;
     std::vector<Label> liquidAmountLabels;
     Button clearAllButton;

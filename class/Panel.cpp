@@ -114,6 +114,8 @@ Panel::Panel()
       stopButton("Stop"),
       stepButton("Step"),
       pixelAmountLabel("Pixel under cursor: 0"),
+      zoomSlider("Zoom", 4, 2, 16),
+      zoomPreviewLabel("Zoomed cursor view"),
       liquidTotalsLabel("Liquid totals:"),
       clearAllButton("Clear all"),
       clearSelectedButton("Clear selected"),
@@ -142,7 +144,8 @@ void Panel::UpdateLayout(sf::RenderWindow& window) {
     scrollOffset = std::min(scrollOffset, std::max(0.0f, contentHeight - height));
 }
 
-void Panel::Draw(sf::RenderWindow& window) {
+void Panel::Draw(sf::RenderWindow& window, const sf::Texture& mapTexture,
+    sf::Vector2i previewCenter) {
     const sf::View previousView = window.getView();
     window.setView(previousView);
     window.draw(background);
@@ -160,7 +163,62 @@ void Panel::Draw(sf::RenderWindow& window) {
     }
     liquidSelector.Draw(window, font);
     brushShape.Draw(window, font);
+    DrawZoomPreview(window, mapTexture, previewCenter);
     window.setView(previousView);
+}
+
+void Panel::DrawZoomPreview(sf::RenderWindow& window, const sf::Texture& mapTexture,
+    sf::Vector2i previewCenter) const {
+    sf::RectangleShape background(zoomPreviewSize);
+    background.setPosition(zoomPreviewPosition);
+    background.setFillColor(sf::Color(18, 18, 18));
+    window.draw(background);
+
+    const sf::Vector2u textureSize = mapTexture.getSize();
+    if (textureSize.x == 0 || textureSize.y == 0)
+        return;
+
+    constexpr float padding = 2.0f;
+    const sf::Vector2f imagePosition = zoomPreviewPosition + sf::Vector2f(padding, padding);
+    const sf::Vector2f imageSize(
+        std::max(1.0f, zoomPreviewSize.x - padding * 2.0f),
+        std::max(1.0f, zoomPreviewSize.y - padding * 2.0f));
+    const int textureWidth = static_cast<int>(textureSize.x);
+    const int textureHeight = static_cast<int>(textureSize.y);
+    const int sourceWidth = std::min(textureWidth, std::max(1,
+        static_cast<int>(imageSize.x / static_cast<float>(zoomSlider.GetValue()))));
+    const int sourceHeight = std::min(textureHeight, std::max(1,
+        static_cast<int>(imageSize.y / static_cast<float>(zoomSlider.GetValue()))));
+    const int cursorX = std::clamp(previewCenter.x, 0, textureWidth - 1);
+    const int cursorY = std::clamp(previewCenter.y, 0, textureHeight - 1);
+    const int sourceLeft = std::clamp(cursorX - sourceWidth / 2, 0, textureWidth - sourceWidth);
+    const int sourceTop = std::clamp(cursorY - sourceHeight / 2, 0, textureHeight - sourceHeight);
+
+    sf::Sprite preview(mapTexture);
+    preview.setTextureRect(sf::IntRect(
+        {sourceLeft, sourceTop}, {sourceWidth, sourceHeight}));
+    preview.setPosition(imagePosition);
+    const sf::Vector2f pixelSize(imageSize.x / static_cast<float>(sourceWidth),
+        imageSize.y / static_cast<float>(sourceHeight));
+    preview.setScale(pixelSize);
+    window.draw(preview);
+
+    sf::RectangleShape cursorMarker(pixelSize);
+    cursorMarker.setPosition({
+        imagePosition.x + static_cast<float>(cursorX - sourceLeft) * pixelSize.x,
+        imagePosition.y + static_cast<float>(cursorY - sourceTop) * pixelSize.y
+    });
+    cursorMarker.setFillColor(sf::Color::Transparent);
+    cursorMarker.setOutlineColor(sf::Color(255, 80, 80));
+    cursorMarker.setOutlineThickness(1.0f);
+    window.draw(cursorMarker);
+
+    sf::RectangleShape border(zoomPreviewSize);
+    border.setPosition(zoomPreviewPosition);
+    border.setFillColor(sf::Color::Transparent);
+    border.setOutlineColor(sf::Color(130, 130, 130));
+    border.setOutlineThickness(1.0f);
+    window.draw(border);
 }
 
 bool Panel::HandleEvent(const sf::Event& event, sf::Vector2i mousePosition) {
@@ -457,6 +515,18 @@ void Panel::LayoutControls() {
     pixelAmountLabel.SetSize({controlWidth, 17.0f});
     y += 19.0f;
 
+    zoomSlider.SetPosition({left, y});
+    zoomSlider.SetSize({controlWidth, 32.0f});
+    y += 35.0f;
+
+    zoomPreviewLabel.SetPosition({left, y});
+    zoomPreviewLabel.SetSize({controlWidth, 17.0f});
+    y += 19.0f;
+
+    zoomPreviewPosition = {left, y};
+    zoomPreviewSize = {controlWidth, 112.0f};
+    y += zoomPreviewSize.y + gap;
+
     liquidTotalsLabel.SetPosition({left, y});
     liquidTotalsLabel.SetSize({controlWidth, 17.0f});
     y += 17.0f;
@@ -512,7 +582,8 @@ std::vector<GUIObject*> Panel::GetControls() {
     std::vector<GUIObject*> controls = {
         &title, &inputStatusLabel, &liquidSelector, &addLiquidButton, &removeLiquidButton, &colorButton,
         &toolModes, &amountTextBox, &brushSize, &brushShape, &speed,
-        &playButton, &stopButton, &stepButton, &pixelAmountLabel, &liquidTotalsLabel,
+        &playButton, &stopButton, &stepButton, &pixelAmountLabel, &zoomSlider,
+        &zoomPreviewLabel, &liquidTotalsLabel,
         &clearAllButton, &clearSelectedButton, &clearEmittersButton, &saveButton, &loadButton,
         &imageColorLimit, &loadImageButton,
         &maxAmountTextBox,

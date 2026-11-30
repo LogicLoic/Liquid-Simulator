@@ -36,7 +36,7 @@ set "TOOL_DIR=%AS_PATH:~0,-7%"
 
 if not defined NUMBER_OF_PROCESSORS set NUMBER_OF_PROCESSORS=1
 set "BUILD_JOBS=%NUMBER_OF_PROCESSORS%"
-if %BUILD_JOBS% GTR 8 set BUILD_JOBS=8
+if %BUILD_JOBS% GTR 4 set BUILD_JOBS=4
 if not exist "build\obj\class\GUI" mkdir "build\obj\class\GUI"
 if errorlevel 1 (
     echo Impossible de creer le dossier de compilation !
