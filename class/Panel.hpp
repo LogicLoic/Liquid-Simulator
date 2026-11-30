@@ -40,6 +40,7 @@ public:
     bool IsPlaying() const;
     void SetPlaying(bool playing);
     double GetMaxRenderingAmount() const;
+    int GetImageColorLimit() const;
     double GetEmitterAmount() const;
     double GetEmitterInterval() const;
     bool IsEmitterAdditional() const;
@@ -49,6 +50,7 @@ public:
     bool ConsumeFrameAdvance();
     bool ConsumeSaveRequest();
     bool ConsumeLoadRequest();
+    bool ConsumeImageLoadRequest();
     void SetPixelAmount(double amount, bool isWall, sf::Color color);
     void SetLiquidTotals(const std::vector<LiquidDefinition>& definitions,
         const std::vector<double>& totals);
@@ -76,6 +78,7 @@ private:
     bool frameAdvanceRequested = false;
     bool saveRequested = false;
     bool loadRequested = false;
+    bool imageLoadRequested = false;
     std::vector<LiquidDefinition> liquids;
 
     Label title;
@@ -101,6 +104,8 @@ private:
     Button clearEmittersButton;
     Button saveButton;
     Button loadButton;
+    SpinBox imageColorLimit;
+    Button loadImageButton;
     TextBox maxAmountTextBox;
     TextBox emitterAmountTextBox;
     TextBox emitterIntervalTextBox;

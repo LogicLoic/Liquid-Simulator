@@ -135,6 +135,8 @@ classDiagram
 - Combobox to choose the current type of liquid
 - Buttons to add and remove types of liquid
 - Button to choose a liquid color
+- Spinbox to choose the image color limit from 1 to 16
+- Button to import an image centered with aspect ratio preserved; brightness and transparency are encoded as liquid amounts to retain gradients
 - RadioButtons for :
     - Create liquid
     - Remove liquid

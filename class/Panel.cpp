@@ -120,6 +120,8 @@ Panel::Panel()
       clearEmittersButton("Clear emitters"),
       saveButton("Save"),
       loadButton("Load"),
+      imageColorLimit("Image colors", 16, 1, 16),
+      loadImageButton("Load image"),
       maxAmountTextBox("Max threshold", "1000"),
       emitterAmountTextBox("Emitter amount", "100"),
       emitterIntervalTextBox("Emitter interval (s)", "1"),
@@ -219,6 +221,8 @@ bool Panel::HandleEvent(const sf::Event& event, sf::Vector2i mousePosition) {
         saveRequested = true;
     if (loadButton.HandleEvent(event, panelMouse))
         loadRequested = true;
+    if (loadImageButton.HandleEvent(event, panelMouse))
+        imageLoadRequested = true;
 
     UpdateValidationStatus();
     return handled || IsInside(mousePosition.x);
@@ -300,6 +304,10 @@ double Panel::GetMaxRenderingAmount() const {
     return ParsePositiveNumber(maxAmountTextBox.GetValue(), value) ? value : 1000.0;
 }
 
+int Panel::GetImageColorLimit() const {
+    return imageColorLimit.GetValue();
+}
+
 double Panel::GetEmitterAmount() const {
     double value = 0.0;
     return ParsePositiveNumber(emitterAmountTextBox.GetValue(), value) ? value : 100.0;
@@ -347,6 +355,12 @@ bool Panel::ConsumeSaveRequest() {
 bool Panel::ConsumeLoadRequest() {
     const bool requested = loadRequested;
     loadRequested = false;
+    return requested;
+}
+
+bool Panel::ConsumeImageLoadRequest() {
+    const bool requested = imageLoadRequested;
+    imageLoadRequested = false;
     return requested;
 }
 
@@ -463,6 +477,14 @@ void Panel::LayoutControls() {
     loadButton.SetSize({halfWidth, 22.0f});
     y += 22.0f + gap;
 
+    imageColorLimit.SetPosition({left, y});
+    imageColorLimit.SetSize({controlWidth, 22.0f});
+    y += 22.0f + gap;
+
+    loadImageButton.SetPosition({left, y});
+    loadImageButton.SetSize({controlWidth, 22.0f});
+    y += 22.0f + gap;
+
     maxAmountTextBox.SetPosition({left, y});
     maxAmountTextBox.SetSize({controlWidth, 22.0f});
     y += 22.0f + gap;
@@ -487,6 +509,7 @@ std::vector<GUIObject*> Panel::GetControls() {
         &toolModes, &amountTextBox, &brushSize, &brushShape, &speed,
         &playButton, &stopButton, &stepButton, &pixelAmountLabel, &liquidTotalsLabel,
         &clearAllButton, &clearSelectedButton, &clearEmittersButton, &saveButton, &loadButton,
+        &imageColorLimit, &loadImageButton,
         &maxAmountTextBox,
         &emitterAmountTextBox, &emitterIntervalTextBox, &emitterAdditional
     };

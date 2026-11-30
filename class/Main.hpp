@@ -31,6 +31,7 @@ private:
     void ClearRequestedPixels();
     void SaveMap(sf::RenderWindow& window);
     void LoadMap(sf::RenderWindow& window);
+    void ImportImage(sf::RenderWindow& window);
 
     Map map;
     sf::Texture texture;
