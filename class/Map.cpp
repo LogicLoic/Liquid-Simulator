@@ -37,8 +37,9 @@ void Map::Update() {
                 continue;
             }
 
-            float targetAmount = 0.0f;
-            sf::Color targetColor = pixels[y][x].GetColor();
+            sf::Color liquidColors[9];
+            float liquidAmounts[9] = {};
+            int liquidCount = 0;
 
             const int firstSourceY = y > 0 ? y - 1 : 0;
             const int lastSourceY = y + 1 < height ? y + 1 : height - 1;
@@ -63,32 +64,51 @@ void Map::Update() {
                         for (int i = 0; i < 8; i++) {
                             const int nx = x + dx[i];
                             const int ny = y + dy[i];
-                            if (nx >= 0 && nx < width && ny >= 0 && ny < height)
+                            if (nx >= 0 && nx < width && ny >= 0 && ny < height &&
+                                !pixels[ny][nx].isWall())
                                 totalDistributed += value * 0.05f * weights[i];
                         }
 
                         amount = value - totalDistributed;
                         if (amount < 0.0f)
                             amount = 0.0f;
-                        targetAmount += amount;
-                        targetColor = sourceColor;
                     } else {
                         const int offsetX = x - sourceX;
                         const int offsetY = y - sourceY;
                         const float weight = offsetX != 0 && offsetY != 0 ? 0.707f : 1.0f;
                         amount = value * 0.05f * weight;
-
-                        if (targetColor != sourceColor) {
-                            targetAmount -= amount;
-                            if (targetAmount < 0.0f) {
-                                targetAmount = -targetAmount;
-                                targetColor = sourceColor;
-                            }
-                        } else {
-                            targetAmount += amount;
-                        }
                     }
+
+                    int colorIndex = 0;
+                    while (colorIndex < liquidCount && liquidColors[colorIndex] != sourceColor)
+                        ++colorIndex;
+                    if (colorIndex == liquidCount) {
+                        liquidColors[liquidCount] = sourceColor;
+                        ++liquidCount;
+                    }
+                    liquidAmounts[colorIndex] += amount;
                 }
+            }
+
+            int winningColor = -1;
+            float opposingAmount = 0.0f;
+            for (int i = 0; i < liquidCount; ++i) {
+                if (winningColor < 0 || liquidAmounts[i] > liquidAmounts[winningColor])
+                    winningColor = i;
+            }
+
+            float targetAmount = 0.0f;
+            sf::Color targetColor = pixels[y][x].GetColor();
+            if (winningColor >= 0) {
+                for (int i = 0; i < liquidCount; ++i) {
+                    if (i != winningColor)
+                        opposingAmount += liquidAmounts[i];
+                }
+                targetAmount = liquidAmounts[winningColor] - opposingAmount;
+                if (targetAmount > 0.0f)
+                    targetColor = liquidColors[winningColor];
+                else
+                    targetAmount = 0.0f;
             }
 
             nextRow[x].SetAmount(targetAmount);
