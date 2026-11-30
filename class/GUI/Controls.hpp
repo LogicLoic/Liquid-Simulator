@@ -39,6 +39,7 @@ public:
     void SetSize(sf::Vector2f size) override;
     void SetValue(std::string value);
     const std::string& GetValue() const;
+    void LoseFocus();
     void Draw(sf::RenderTarget& target, const sf::Font& font) const override;
     bool HandleEvent(const sf::Event& event, sf::Vector2f mousePosition) override;
 
@@ -46,6 +47,7 @@ private:
     std::string label;
     std::string value;
     bool focused = false;
+    bool replaceOnNextEdit = false;
 };
 
 class ComboBox : public GUIObject {
@@ -55,6 +57,7 @@ public:
     void SetSize(sf::Vector2f size) override;
     void SetOptions(std::vector<std::string> options);
     std::size_t GetSelectedIndex() const;
+    void SetSelectedIndex(std::size_t index);
     void Draw(sf::RenderTarget& target, const sf::Font& font) const override;
     bool HandleEvent(const sf::Event& event, sf::Vector2f mousePosition) override;
 
@@ -62,6 +65,7 @@ private:
     std::string label;
     std::vector<std::string> options;
     std::size_t selectedIndex = 0;
+    bool expanded = false;
 };
 
 class RadioButtonGroup : public GUIObject {

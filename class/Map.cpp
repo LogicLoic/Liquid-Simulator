@@ -38,7 +38,7 @@ void Map::Update() {
             }
 
             float targetAmount = 0.0f;
-            sf::Color targetColor = nextRow[x].GetColor();
+            sf::Color targetColor = pixels[y][x].GetColor();
 
             const int firstSourceY = y > 0 ? y - 1 : 0;
             const int lastSourceY = y + 1 < height ? y + 1 : height - 1;

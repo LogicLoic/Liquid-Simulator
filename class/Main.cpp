@@ -197,6 +197,17 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
         } else {
             panel.SetPixelAmount(0.0, false);
         }
+        if (panel.IsPlaying()) {
+            const int speedMultiplier = panel.GetSpeedMultiplier();
+            if (speedMultiplier == 0) {
+                if (frameNumber % 4 == 0)
+                    map.Update();
+            } else {
+                for (int update = 0; update < speedMultiplier; ++update)
+                    map.Update();
+            }
+        }
+
         if (isDragging && !panel.IsInside(pos.x) &&
             pos.x >= 0 && pos.x < static_cast<int>(width) &&
             pos.y >= 0 && pos.y < static_cast<int>(height)) {
@@ -208,16 +219,6 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
                 }
             } else {
                 ApplyBrush(pos.x, pos.y, width, height);
-            }
-        }
-        if (panel.IsPlaying()) {
-            const int speedMultiplier = panel.GetSpeedMultiplier();
-            if (speedMultiplier == 0) {
-                if (frameNumber % 4 == 0)
-                    map.Update();
-            } else {
-                for (int update = 0; update < speedMultiplier; ++update)
-                    map.Update();
             }
         }
         NextFrame(window);

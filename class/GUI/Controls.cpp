@@ -54,13 +54,19 @@ void TextBox::SetPosition(sf::Vector2f newPosition) { position = newPosition; }
 void TextBox::SetSize(sf::Vector2f newSize) { size = newSize; }
 void TextBox::SetValue(std::string newValue) { value = std::move(newValue); }
 const std::string& TextBox::GetValue() const { return value; }
+void TextBox::LoseFocus() {
+    focused = false;
+    replaceOnNextEdit = false;
+}
 void TextBox::Draw(sf::RenderTarget& target, const sf::Font& font) const {
     DrawControlBackground(target, position, size, focused ? sf::Color(55, 75, 88) : sf::Color(38, 38, 38));
-    DrawText(target, font, label + ": " + value, {position.x + 5.0f, position.y + 3.0f}, 12);
+    DrawText(target, font, label + ": " + (value.empty() ? "_" : value),
+        {position.x + 5.0f, position.y + 3.0f}, 12);
 }
 bool TextBox::HandleEvent(const sf::Event& event, sf::Vector2f mousePosition) {
     if (IsMousePress(event)) {
         focused = Contains(mousePosition);
+        replaceOnNextEdit = focused;
         return focused;
     }
 
@@ -68,14 +74,23 @@ bool TextBox::HandleEvent(const sf::Event& event, sf::Vector2f mousePosition) {
         return false;
 
     if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
-        if (key->code == sf::Keyboard::Key::Backspace && !value.empty())
-            value.pop_back();
+        if (key->code == sf::Keyboard::Key::Backspace) {
+            if (replaceOnNextEdit)
+                value.clear();
+            else if (!value.empty())
+                value.pop_back();
+            replaceOnNextEdit = false;
+        }
         return true;
     }
 
     if (const auto* entered = event.getIf<sf::Event::TextEntered>()) {
-        if (entered->unicode >= 32 && entered->unicode <= 126)
+        if (entered->unicode >= 32 && entered->unicode <= 126) {
+            if (replaceOnNextEdit)
+                value.clear();
             value.push_back(static_cast<char>(entered->unicode));
+            replaceOnNextEdit = false;
+        }
         return true;
     }
 
@@ -88,22 +103,63 @@ void ComboBox::SetPosition(sf::Vector2f value) { position = value; }
 void ComboBox::SetSize(sf::Vector2f value) { size = value; }
 void ComboBox::SetOptions(std::vector<std::string> value) {
     options = std::move(value);
+    expanded = false;
     if (options.empty())
         selectedIndex = 0;
     else if (selectedIndex >= options.size())
         selectedIndex = options.size() - 1;
 }
 std::size_t ComboBox::GetSelectedIndex() const { return selectedIndex; }
+void ComboBox::SetSelectedIndex(std::size_t index) {
+    if (index < options.size())
+        selectedIndex = index;
+}
 void ComboBox::Draw(sf::RenderTarget& target, const sf::Font& font) const {
     DrawControlBackground(target, position, size);
     const std::string selected = options.empty() ? "(none)" : options[selectedIndex];
-    DrawText(target, font, label + ": " + selected + "  v",
+    DrawText(target, font, label + ": " + selected + (expanded ? "  ^" : "  v"),
         {position.x + 5.0f, position.y + 3.0f}, 12);
+    if (expanded) {
+        const float rowHeight = 20.0f;
+        const float popupY = position.y + size.y;
+        sf::RectangleShape popup({size.x, rowHeight * static_cast<float>(options.size())});
+        popup.setPosition({position.x, popupY});
+        popup.setFillColor(sf::Color(38, 38, 38));
+        popup.setOutlineColor(sf::Color(150, 150, 150));
+        popup.setOutlineThickness(1.0f);
+        target.draw(popup);
+        for (std::size_t i = 0; i < options.size(); ++i) {
+            const sf::Vector2f rowPosition(position.x, popupY + rowHeight * static_cast<float>(i));
+            if (i == selectedIndex) {
+                sf::RectangleShape highlight({size.x, rowHeight});
+                highlight.setPosition(rowPosition);
+                highlight.setFillColor(sf::Color(65, 95, 110));
+                target.draw(highlight);
+            }
+            DrawText(target, font, options[i], {rowPosition.x + 5.0f, rowPosition.y + 3.0f}, 12);
+        }
+    }
 }
 bool ComboBox::HandleEvent(const sf::Event& event, sf::Vector2f mousePosition) {
-    if (!IsMousePress(event) || !Contains(mousePosition) || options.empty())
+    if (!IsMousePress(event))
         return false;
-    selectedIndex = (selectedIndex + 1) % options.size();
+
+    if (expanded) {
+        const sf::FloatRect popupBounds({position.x, position.y + size.y},
+            {size.x, 20.0f * static_cast<float>(options.size())});
+        if (popupBounds.contains(mousePosition)) {
+            const float rowHeight = 20.0f;
+            selectedIndex = std::min(static_cast<std::size_t>(
+                (mousePosition.y - position.y - size.y) / rowHeight), options.size() - 1);
+            expanded = false;
+            return true;
+        }
+        expanded = false;
+    }
+
+    if (!Contains(mousePosition))
+        return false;
+    expanded = !options.empty();
     return true;
 }
 

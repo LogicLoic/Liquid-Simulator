@@ -82,8 +82,13 @@ void Panel::Draw(sf::RenderWindow& window) {
         {xOffset / static_cast<float>(windowSize.x), 0.0f},
         {width / static_cast<float>(windowSize.x), 1.0f}));
     window.setView(panelView);
-    for (const GUIObject* control : GetControls())
+    for (const GUIObject* control : GetControls()) {
+        if (control == &liquidSelector || control == &brushShape)
+            continue;
         control->Draw(window, font);
+    }
+    liquidSelector.Draw(window, font);
+    brushShape.Draw(window, font);
     window.setView(previousView);
 }
 
@@ -99,9 +104,23 @@ bool Panel::HandleEvent(const sf::Event& event, sf::Vector2i mousePosition) {
 
     const sf::Vector2f panelMouse(static_cast<float>(mousePosition.x),
         static_cast<float>(mousePosition.y) + scrollOffset);
+    if (liquidSelector.HandleEvent(event, panelMouse) ||
+        brushShape.HandleEvent(event, panelMouse)) {
+        rgbTextBox.LoseFocus();
+        amountTextBox.LoseFocus();
+        maxAmountTextBox.LoseFocus();
+        emitterAmountTextBox.LoseFocus();
+        emitterIntervalTextBox.LoseFocus();
+        UpdateValidationStatus();
+        return true;
+    }
+
     bool handled = false;
-    for (GUIObject* control : GetControls())
+    for (GUIObject* control : GetControls()) {
+        if (control == &liquidSelector || control == &brushShape)
+            continue;
         handled = control->HandleEvent(event, panelMouse) || handled;
+    }
 
     if (addLiquidButton.HandleEvent(event, panelMouse))
         AddLiquidFromInput();
@@ -329,8 +348,13 @@ void Panel::AddLiquidFromInput() {
     if (!ParseRgb(rgbTextBox.GetValue(), color))
         return;
 
-    liquids.push_back({"Liquid " + std::to_string(liquids.size() + 1), color});
+    std::ostringstream option;
+    option << "Liquid " << liquids.size() + 1 << " ("
+        << static_cast<int>(color.r) << ',' << static_cast<int>(color.g) << ','
+        << static_cast<int>(color.b) << ')';
+    liquids.push_back({option.str(), color});
     liquidSelector.SetOptions(LiquidNames(liquids));
+    liquidSelector.SetSelectedIndex(liquids.size() - 1);
     LayoutControls();
 }
 
