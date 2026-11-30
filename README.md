@@ -2,9 +2,11 @@
 
 ## Build and performance
 
-Run `build.bat` to build with `-O3` and OpenMP enabled. The simulation update and
-pixel conversion use multiple CPU threads, while the frame is uploaded and drawn
-as a single texture instead of hundreds of thousands of individual points.
+Run `build.bat` to build with `-O3` and OpenMP enabled. It compiles source files
+in parallel and reuses object files, so subsequent builds only recompile changed
+files and relink when needed. The simulation update and pixel conversion use
+multiple CPU threads, while the frame is uploaded and drawn as a single texture
+instead of hundreds of thousands of individual points.
 
 ```mermaid
 ---
@@ -127,7 +129,7 @@ classDiagram
 - [x] Expansion calculations
 - [x] Brush & Global Panels
 - [x] Multiple liquids management
-- [ ] Creating Units
+- [x] Creating Units
 - [x] Save/Load
 
 
