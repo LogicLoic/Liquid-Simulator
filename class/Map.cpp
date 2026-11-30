@@ -27,61 +27,64 @@ void Map::Update() {
         1.0f, 1.0f, 1.0f, 1.0f, 0.707f, 0.707f, 0.707f, 0.707f
     };
 
+    #pragma omp parallel for schedule(static)
     for (int y = 0; y < height; y++) {
         auto& nextRow = pixels_next[y];
         for (int x = 0; x < width; x++) {
-            nextRow[x].SetAmount(0.0f);
-        }
-    }
+            float targetAmount = 0.0f;
+            sf::Color targetColor = nextRow[x].GetColor();
 
-    for (int y = 0; y < height; y++) {
-        const auto& sourceRow = pixels[y];
-        for (int x = 0; x < width; x++) {
-            const Pixel& source = sourceRow[x];
-            float value = source.GetAmount();
-            sf::Color sourceColor = source.GetColor();
+            const int firstSourceY = y > 0 ? y - 1 : 0;
+            const int lastSourceY = y + 1 < height ? y + 1 : height - 1;
+            const int firstSourceX = x > 0 ? x - 1 : 0;
+            const int lastSourceX = x + 1 < width ? x + 1 : width - 1;
 
-            if (value <= 0.0f)
-                continue;
+            for (int sourceY = firstSourceY; sourceY <= lastSourceY; sourceY++) {
+                const auto& sourceRow = pixels[sourceY];
+                for (int sourceX = firstSourceX; sourceX <= lastSourceX; sourceX++) {
+                    const Pixel& source = sourceRow[sourceX];
+                    const float value = static_cast<float>(source.GetAmount());
+                    if (value <= 0.0f)
+                        continue;
 
-            float totalDistributed = 0.0f;
+                    const sf::Color sourceColor = source.GetColor();
+                    float amount = 0.0f;
 
-            for (int i = 0; i < 8; i++) {
-                int nx = x + dx[i];
-                int ny = y + dy[i];
+                    if (sourceX == x && sourceY == y) {
+                        float totalDistributed = 0.0f;
+                        for (int i = 0; i < 8; i++) {
+                            const int nx = x + dx[i];
+                            const int ny = y + dy[i];
+                            if (nx >= 0 && nx < width && ny >= 0 && ny < height)
+                                totalDistributed += value * 0.05f * weights[i];
+                        }
 
-                if (nx < 0 || nx >= width || ny < 0 || ny >= height)
-                    continue;
-
-                float amount = value * 0.05f * weights[i];
-
-                Pixel& target = pixels_next[ny][nx];
-                float targetAmount = target.GetAmount();
-                sf::Color targetColor = target.GetColor();
-
-                if (targetColor != sourceColor) {
-                    targetAmount -= amount;
-                    if (targetAmount < 0.0f) {
-                        targetAmount = -targetAmount;
+                        amount = value - totalDistributed;
+                        if (amount < 0.0f)
+                            amount = 0.0f;
+                        targetAmount += amount;
                         targetColor = sourceColor;
+                    } else {
+                        const int offsetX = x - sourceX;
+                        const int offsetY = y - sourceY;
+                        const float weight = offsetX != 0 && offsetY != 0 ? 0.707f : 1.0f;
+                        amount = value * 0.05f * weight;
+
+                        if (targetColor != sourceColor) {
+                            targetAmount -= amount;
+                            if (targetAmount < 0.0f) {
+                                targetAmount = -targetAmount;
+                                targetColor = sourceColor;
+                            }
+                        } else {
+                            targetAmount += amount;
+                        }
                     }
-                } else {
-                    targetAmount += amount;
                 }
-
-                target.SetAmount(targetAmount);
-                target.SetColor(targetColor);
-
-                totalDistributed += amount;
             }
 
-            float remaining = value - totalDistributed;
-            if (remaining < 0.0f) remaining = 0.0f;
-
-            Pixel& self = pixels_next[y][x];
-            float selfAmount = self.GetAmount() + remaining;
-            self.SetAmount(selfAmount);
-            self.SetColor(sourceColor);
+            nextRow[x].SetAmount(targetAmount);
+            nextRow[x].SetColor(targetColor);
         }
     }
 

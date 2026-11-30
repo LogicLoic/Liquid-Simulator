@@ -3,7 +3,9 @@
 
 Main::Main(unsigned int width, unsigned int height)
     : map(width, height),
-      vertices(sf::PrimitiveType::Points, static_cast<std::size_t>(width) * height)
+      texture(sf::Vector2u{width, height}),
+      sprite(texture),
+      framePixels(static_cast<std::size_t>(width) * height * 4)
     {
         int panelWidth = width /4;
         sf::RenderWindow window(
@@ -11,18 +13,9 @@ Main::Main(unsigned int width, unsigned int height)
             "Liquid Simulator",
             sf::State::Windowed
         );
+        window.setVerticalSyncEnabled(false);
+        window.setFramerateLimit(0);
         panel.UpdateLayout(window);
-
-        std::size_t idx = 0;
-        for (unsigned int y = 0; y < height; ++y) {
-            for (unsigned int x = 0; x < width; ++x) {
-                vertices[idx].position = sf::Vector2f(
-                    static_cast<float>(x),
-                    static_cast<float>(y)
-                );
-                ++idx;
-            }
-        }
 
         Loop(window, width, height);
 }
@@ -31,21 +24,25 @@ Main::~Main() {}
 
 void Main::NextFrame(sf::RenderWindow& window) {
     const auto& pixels = map.GetPixels();
-    std::size_t idx = 0;
 
-    for (const auto& row : pixels) {
+    #pragma omp parallel for schedule(static)
+    for (int y = 0; y < static_cast<int>(pixels.size()); y++) {
+        const auto& row = pixels[y];
+        std::size_t idx = static_cast<std::size_t>(y) * row.size() * 4;
         for (const auto& pixel : row) {
             sf::Color color = pixel.GetColor();
             double intensity = pixel.GetAmount() / maxAmount;
             if (intensity < 0.0) intensity = 0.0;
             if (intensity > 1.0) intensity = 1.0;
-            color.a = static_cast<decltype(color.a)>(intensity * 255.0);
-            vertices[idx].color = color;
-            idx++;
+            framePixels[idx++] = color.r;
+            framePixels[idx++] = color.g;
+            framePixels[idx++] = color.b;
+            framePixels[idx++] = static_cast<std::uint8_t>(intensity * 255.0);
         }
     }
 
-    window.draw(vertices);
+    texture.update(framePixels.data());
+    window.draw(sprite);
 }
 
 void Main::Event(sf::RenderWindow&window, bool& isDragging) {
@@ -102,7 +99,7 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
                 int x = pos.x;
                 int y = pos.y;
 
-                if (y >= 0 && y < height) {
+                if (x >= 0 && x < static_cast<int>(width) && y >= 0 && y < static_cast<int>(height)) {
                     map.GetPixels()[y][x].SetAmount(brush.GetAmount());
                     map.GetPixels()[y][x].SetColor(brush.GetColor());
                 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 #include <SFML/Graphics.hpp>
 #include "Map.hpp"
@@ -16,7 +17,9 @@ public:
     void Loop(sf::RenderWindow& window, unsigned int width, unsigned int height);
 private:
     Map map;
-    sf::VertexArray vertices;
+    sf::Texture texture;
+    sf::Sprite sprite;
+    std::vector<std::uint8_t> framePixels;
     Brush brush;
     Panel panel;
     double maxAmount = 1000.0;
