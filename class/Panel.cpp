@@ -8,6 +8,14 @@
 #include <sstream>
 #include <stdexcept>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <commdlg.h>
+#endif
+
 namespace {
 sf::Font LoadPanelFont() {
     sf::Font font;
@@ -29,6 +37,63 @@ std::vector<std::string> LiquidNames(const std::vector<LiquidDefinition>& liquid
         names.push_back(liquid.name);
     return names;
 }
+
+std::string ColorToHex(sf::Color color) {
+    const char* digits = "0123456789ABCDEF";
+    std::string value = "#000000";
+    const std::uint8_t channels[] = {color.r, color.g, color.b};
+    for (std::size_t i = 0; i < 3; ++i) {
+        value[1 + i * 2] = digits[channels[i] >> 4];
+        value[2 + i * 2] = digits[channels[i] & 0x0F];
+    }
+    return value;
+}
+
+bool ParseColorValue(const std::string& value, sf::Color& color) {
+    if (!value.empty() && (value[0] == '#' ||
+        (value.size() > 1 && value[0] == '0' && (value[1] == 'x' || value[1] == 'X')))) {
+        const std::size_t start = value[0] == '#' ? 1 : 2;
+        if (value.size() - start != 6)
+            return false;
+        unsigned int channels[3] = {};
+        for (std::size_t i = 0; i < 3; ++i) {
+            const std::size_t offset = start + i * 2;
+            for (std::size_t digit = 0; digit < 2; ++digit) {
+                const char character = value[offset + digit];
+                unsigned int nibble = 0;
+                if (character >= '0' && character <= '9')
+                    nibble = static_cast<unsigned int>(character - '0');
+                else if (character >= 'a' && character <= 'f')
+                    nibble = static_cast<unsigned int>(character - 'a' + 10);
+                else if (character >= 'A' && character <= 'F')
+                    nibble = static_cast<unsigned int>(character - 'A' + 10);
+                else
+                    return false;
+                channels[i] = (channels[i] << 4) | nibble;
+            }
+        }
+        color = sf::Color(static_cast<std::uint8_t>(channels[0]),
+            static_cast<std::uint8_t>(channels[1]), static_cast<std::uint8_t>(channels[2]));
+        return true;
+    }
+
+    std::istringstream input(value);
+    int red = 0;
+    int green = 0;
+    int blue = 0;
+    char firstSeparator = '\0';
+    char secondSeparator = '\0';
+    if (!(input >> red >> firstSeparator >> green >> secondSeparator >> blue) ||
+        firstSeparator != ',' || secondSeparator != ',' ||
+        red < 0 || red > 255 || green < 0 || green > 255 || blue < 0 || blue > 255)
+        return false;
+    input >> std::ws;
+    if (!input.eof())
+        return false;
+    color = sf::Color(static_cast<std::uint8_t>(red), static_cast<std::uint8_t>(green),
+        static_cast<std::uint8_t>(blue));
+    return true;
+}
 }
 
 Panel::Panel()
@@ -39,7 +104,7 @@ Panel::Panel()
       liquidSelector("Liquid", LiquidNames(liquids)),
       addLiquidButton("Add type"),
       removeLiquidButton("Remove type"),
-      rgbTextBox("RGB (R,G,B)", "255, 0, 0"),
+      colorButton("Choose color: #00FFFF"),
       toolModes({"Create liquid", "Remove liquid", "Create wall", "Create emitter"}),
       amountTextBox("Amount", "100"),
       brushSize("Brush size", 5, 1, 50),
@@ -108,7 +173,6 @@ bool Panel::HandleEvent(const sf::Event& event, sf::Vector2i mousePosition) {
         static_cast<float>(mousePosition.y) + scrollOffset);
     if (liquidSelector.HandleEvent(event, panelMouse) ||
         brushShape.HandleEvent(event, panelMouse)) {
-        rgbTextBox.LoseFocus();
         amountTextBox.LoseFocus();
         maxAmountTextBox.LoseFocus();
         emitterAmountTextBox.LoseFocus();
@@ -128,6 +192,15 @@ bool Panel::HandleEvent(const sf::Event& event, sf::Vector2i mousePosition) {
         AddLiquidFromInput();
     if (removeLiquidButton.HandleEvent(event, panelMouse))
         RemoveSelectedLiquid();
+    if (colorButton.HandleEvent(event, panelMouse)) {
+        sf::Color chosenColor = selectedColor;
+        if (ShowColorPrompt(chosenColor)) {
+            selectedColor = chosenColor;
+            std::ostringstream label;
+            label << "Choose color: " << ColorToHex(selectedColor);
+            colorButton.SetText(label.str());
+        }
+    }
     if (playButton.HandleEvent(event, panelMouse))
         playing = true;
     if (stopButton.HandleEvent(event, panelMouse))
@@ -293,8 +366,8 @@ void Panel::LayoutControls() {
     removeLiquidButton.SetSize({halfWidth, 22.0f});
     y += 25.0f;
 
-    rgbTextBox.SetPosition({left, y});
-    rgbTextBox.SetSize({controlWidth, 22.0f});
+    colorButton.SetPosition({left, y});
+    colorButton.SetSize({controlWidth, 22.0f});
     y += 22.0f + gap;
 
     toolModes.SetPosition({left, y});
@@ -370,7 +443,7 @@ void Panel::LayoutControls() {
 
 std::vector<GUIObject*> Panel::GetControls() {
     std::vector<GUIObject*> controls = {
-        &title, &inputStatusLabel, &liquidSelector, &addLiquidButton, &removeLiquidButton, &rgbTextBox,
+        &title, &inputStatusLabel, &liquidSelector, &addLiquidButton, &removeLiquidButton, &colorButton,
         &toolModes, &amountTextBox, &brushSize, &brushShape, &speed,
         &playButton, &stopButton, &stepButton, &pixelAmountLabel, &liquidTotalsLabel,
         &clearAllButton, &clearSelectedButton, &clearEmittersButton, &maxAmountTextBox,
@@ -382,9 +455,7 @@ std::vector<GUIObject*> Panel::GetControls() {
 }
 
 void Panel::AddLiquidFromInput() {
-    sf::Color color;
-    if (!ParseRgb(rgbTextBox.GetValue(), color))
-        return;
+    const sf::Color color = selectedColor;
 
     std::ostringstream option;
     option << "Liquid " << liquids.size() + 1 << " ("
@@ -396,31 +467,111 @@ void Panel::AddLiquidFromInput() {
     LayoutControls();
 }
 
-bool Panel::ParseRgb(const std::string& value, sf::Color& color) {
-    std::istringstream input(value);
-    int red = 0;
-    int green = 0;
-    int blue = 0;
-    char firstSeparator = '\0';
-    char secondSeparator = '\0';
-    if (!(input >> red >> firstSeparator >> green >> secondSeparator >> blue) ||
-        firstSeparator != ',' || secondSeparator != ',' ||
-        red < 0 || red > 255 || green < 0 || green > 255 || blue < 0 || blue > 255)
-        return false;
-    input >> std::ws;
-    if (!input.eof())
-        return false;
-    color = sf::Color(static_cast<std::uint8_t>(red), static_cast<std::uint8_t>(green),
-        static_cast<std::uint8_t>(blue));
-    return true;
+bool Panel::ShowColorPrompt(sf::Color& color) {
+    sf::RenderWindow prompt(sf::VideoMode({420, 190}), "Choose liquid color",
+        sf::State::Windowed);
+    prompt.setFramerateLimit(30);
+
+    Label instruction("Enter R,G,B (0-255) or #RRGGBB / 0xRRGGBB:");
+    instruction.SetPosition({16.0f, 12.0f});
+    instruction.SetSize({388.0f, 18.0f});
+
+    TextBox colorInput("Color", ColorToHex(color));
+    colorInput.SetPosition({16.0f, 36.0f});
+    colorInput.SetSize({388.0f, 24.0f});
+
+    Button windowsPalette("Windows palette...");
+    windowsPalette.SetPosition({16.0f, 72.0f});
+    windowsPalette.SetSize({150.0f, 24.0f});
+
+    Button cancelButton("Cancel");
+    cancelButton.SetPosition({246.0f, 148.0f});
+    cancelButton.SetSize({72.0f, 24.0f});
+
+    Button applyButton("Apply");
+    applyButton.SetPosition({328.0f, 148.0f});
+    applyButton.SetSize({76.0f, 24.0f});
+
+    Label status;
+    status.SetPosition({16.0f, 112.0f});
+    status.SetSize({388.0f, 18.0f});
+    status.SetColor(sf::Color(255, 155, 125));
+
+    sf::RectangleShape preview({238.0f, 24.0f});
+    preview.setPosition({178.0f, 72.0f});
+    preview.setOutlineColor(sf::Color(150, 150, 150));
+    preview.setOutlineThickness(1.0f);
+    preview.setFillColor(color);
+
+    bool accepted = false;
+    while (prompt.isOpen()) {
+        while (const auto event = prompt.pollEvent()) {
+            if (event->is<sf::Event::Closed>()) {
+                prompt.close();
+                break;
+            }
+
+            const sf::Vector2i mousePosition = sf::Mouse::getPosition(prompt);
+            colorInput.HandleEvent(*event,
+                {static_cast<float>(mousePosition.x), static_cast<float>(mousePosition.y)});
+
+            if (windowsPalette.HandleEvent(*event,
+                {static_cast<float>(mousePosition.x), static_cast<float>(mousePosition.y)})) {
+#ifdef _WIN32
+                static COLORREF customColors[16] = {};
+                CHOOSECOLORA chooser{};
+                chooser.lStructSize = sizeof(chooser);
+                chooser.hwndOwner = prompt.getNativeHandle();
+                chooser.rgbResult = RGB(color.r, color.g, color.b);
+                chooser.lpCustColors = customColors;
+                chooser.Flags = CC_FULLOPEN | CC_RGBINIT;
+                if (ChooseColorA(&chooser)) {
+                    color = sf::Color(GetRValue(chooser.rgbResult),
+                        GetGValue(chooser.rgbResult), GetBValue(chooser.rgbResult));
+                    colorInput.SetValue(ColorToHex(color));
+                    preview.setFillColor(color);
+                }
+#else
+                status.SetText("The Windows color palette is only available on Windows.");
+#endif
+            }
+
+            const sf::Vector2f position(static_cast<float>(mousePosition.x),
+                static_cast<float>(mousePosition.y));
+            if (cancelButton.HandleEvent(*event, position)) {
+                prompt.close();
+                break;
+            }
+            if (applyButton.HandleEvent(*event, position)) {
+                sf::Color parsedColor;
+                if (ParseColorValue(colorInput.GetValue(), parsedColor)) {
+                    color = parsedColor;
+                    accepted = true;
+                    prompt.close();
+                    break;
+                }
+                status.SetText("Use decimal R,G,B or a 6-digit hexadecimal value.");
+            }
+        }
+
+        if (!prompt.isOpen())
+            break;
+        prompt.clear(sf::Color(50, 50, 50));
+        instruction.Draw(prompt, font);
+        colorInput.Draw(prompt, font);
+        windowsPalette.Draw(prompt, font);
+        cancelButton.Draw(prompt, font);
+        applyButton.Draw(prompt, font);
+        status.Draw(prompt, font);
+        prompt.draw(preview);
+        prompt.display();
+    }
+    return accepted;
 }
 
 void Panel::UpdateValidationStatus() {
     double parsed = 0.0;
-    sf::Color parsedColor;
-    if (!ParseRgb(rgbTextBox.GetValue(), parsedColor)) {
-        inputStatusLabel.SetText("RGB must be three values from 0 to 255.");
-    } else if (!ParsePositiveNumber(amountTextBox.GetValue(), parsed)) {
+    if (!ParsePositiveNumber(amountTextBox.GetValue(), parsed)) {
         inputStatusLabel.SetText("Amount must be a positive number.");
     } else if (!ParsePositiveNumber(maxAmountTextBox.GetValue(), parsed)) {
         inputStatusLabel.SetText("Max threshold must be positive.");

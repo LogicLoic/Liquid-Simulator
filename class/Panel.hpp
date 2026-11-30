@@ -54,7 +54,7 @@ private:
     void AddLiquidFromInput();
     void RemoveSelectedLiquid();
     void UpdateValidationStatus();
-    static bool ParseRgb(const std::string& value, sf::Color& color);
+    bool ShowColorPrompt(sf::Color& color);
     static bool ParsePositiveNumber(const std::string& value, double& result);
 
     sf::Font font;
@@ -76,7 +76,8 @@ private:
     ComboBox liquidSelector;
     Button addLiquidButton;
     Button removeLiquidButton;
-    TextBox rgbTextBox;
+    Button colorButton;
+    sf::Color selectedColor = sf::Color(0, 255, 255);
     RadioButtonGroup toolModes;
     TextBox amountTextBox;
     SpinBox brushSize;
