@@ -10,9 +10,9 @@ OBJECTS := $(patsubst %.cpp,build/obj/%.o,$(SOURCES))
 DEPS := $(OBJECTS:.o=.d)
 
 .PHONY: all
-all: main.exe
+all: LiquidSimulator.exe
 
-main.exe: $(OBJECTS)
+LiquidSimulator.exe: $(OBJECTS)
 	$(CXX) $(TOOL_PREFIX) $(CXXFLAGS) -o "$@" $(OBJECTS) $(LDLIBS)
 
 build/obj/%.o: %.cpp
