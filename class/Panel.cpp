@@ -109,7 +109,7 @@ Panel::Panel()
       amountTextBox("Amount", "100"),
       brushSize("Brush size", 5, 1, 50),
       brushShape("Brush shape", {"Circle", "Square"}),
-      speed({"Slow", "Normal", "Fast"}, 1),
+      speed({"Extremely slow", "Slow", "Normal", "Fast", "Extremely fast"}, 2),
       playButton("Play"),
       stopButton("Stop"),
       stepButton("Step"),
@@ -361,11 +361,13 @@ BrushShape Panel::GetBrushShape() const {
     return brushShape.GetSelectedIndex() == 1 ? BrushShape::Square : BrushShape::Circle;
 }
 
-int Panel::GetSpeedMultiplier() const {
+double Panel::GetSpeedMultiplier() const {
     switch (speed.GetSelectedIndex()) {
-    case 0: return 0;
-    case 2: return 4;
-    default: return 1;
+    case 0: return 1.0 / 16.0;
+    case 1: return 1.0 / 4.0;
+    case 3: return 4.0;
+    case 4: return 16.0;
+    default: return 1.0;
     }
 }
 
@@ -514,8 +516,8 @@ void Panel::LayoutControls() {
     y += 22.0f + gap;
 
     speed.SetPosition({left, y});
-    speed.SetSize({controlWidth, 17.0f * 3.0f});
-    y += 17.0f * 3.0f + gap;
+    speed.SetSize({controlWidth, 17.0f * 5.0f});
+    y += 17.0f * 5.0f + gap;
 
     playButton.SetPosition({left, y});
     const float thirdWidth = (controlWidth - 8.0f) / 3.0f;

@@ -35,4 +35,5 @@ private:
     bool pendingEmitterPlacement = false;
     sf::Vector2i pendingEmitterPosition;
     std::uint64_t frameNumber = 0;
+    double simulationUpdateAccumulator = 0.0;
 };

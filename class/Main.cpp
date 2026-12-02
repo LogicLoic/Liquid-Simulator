@@ -801,13 +801,10 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
         }
         const bool advanceFrame = panel.ConsumeFrameAdvance();
         if (panel.IsPlaying()) {
-            const int speedMultiplier = panel.GetSpeedMultiplier();
-            if (speedMultiplier == 0) {
-                if (frameNumber % 4 == 0)
-                    map.Update();
-            } else {
-                for (int update = 0; update < speedMultiplier; ++update)
-                    map.Update();
+            simulationUpdateAccumulator += panel.GetSpeedMultiplier();
+            while (simulationUpdateAccumulator >= 1.0) {
+                map.Update();
+                simulationUpdateAccumulator -= 1.0;
             }
             UpdateEmitters(deltaTime, width, height);
         } else if (advanceFrame) {

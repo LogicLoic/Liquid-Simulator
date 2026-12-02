@@ -38,7 +38,7 @@ public:
     double GetBrushAmount() const;
     int GetBrushSize() const;
     BrushShape GetBrushShape() const;
-    int GetSpeedMultiplier() const;
+    double GetSpeedMultiplier() const;
     bool IsPlaying() const;
     void SetPlaying(bool playing);
     double GetMaxRenderingAmount() const;
