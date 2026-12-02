@@ -161,8 +161,13 @@ void Panel::Draw(sf::RenderWindow& window, const sf::Texture& mapTexture,
             continue;
         control->Draw(window, font);
     }
-    liquidSelector.Draw(window, font);
-    brushShape.Draw(window, font);
+    if (liquidSelector.IsExpanded()) {
+        brushShape.Draw(window, font);
+        liquidSelector.Draw(window, font);
+    } else {
+        liquidSelector.Draw(window, font);
+        brushShape.Draw(window, font);
+    }
     DrawZoomPreview(window, mapTexture, previewCenter);
     window.setView(previousView);
 }
@@ -233,8 +238,18 @@ bool Panel::HandleEvent(const sf::Event& event, sf::Vector2i mousePosition) {
 
     const sf::Vector2f panelMouse(static_cast<float>(mousePosition.x),
         static_cast<float>(mousePosition.y) + scrollOffset);
-    if (liquidSelector.HandleEvent(event, panelMouse) ||
-        brushShape.HandleEvent(event, panelMouse)) {
+    bool comboHandled = false;
+    if (liquidSelector.IsExpanded())
+        comboHandled = liquidSelector.HandleEvent(event, panelMouse) ||
+            brushShape.HandleEvent(event, panelMouse);
+    else if (brushShape.IsExpanded())
+        comboHandled = brushShape.HandleEvent(event, panelMouse) ||
+            liquidSelector.HandleEvent(event, panelMouse);
+    else
+        comboHandled = liquidSelector.HandleEvent(event, panelMouse) ||
+            brushShape.HandleEvent(event, panelMouse);
+
+    if (comboHandled) {
         amountTextBox.LoseFocus();
         maxAmountTextBox.LoseFocus();
         emitterAmountTextBox.LoseFocus();

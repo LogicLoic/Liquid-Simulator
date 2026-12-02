@@ -12,6 +12,7 @@ public:
     void SetOptions(std::vector<std::string> options);
     std::size_t GetSelectedIndex() const;
     void SetSelectedIndex(std::size_t index);
+    bool IsExpanded() const;
     void Draw(sf::RenderTarget& target, const sf::Font& font) const override;
     bool HandleEvent(const sf::Event& event, sf::Vector2f mousePosition) override;
 

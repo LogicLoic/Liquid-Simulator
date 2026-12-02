@@ -20,6 +20,7 @@ void ComboBox::SetSelectedIndex(std::size_t index) {
     if (index < options.size())
         selectedIndex = index;
 }
+bool ComboBox::IsExpanded() const { return expanded; }
 void ComboBox::Draw(sf::RenderTarget& target, const sf::Font& font) const {
     gui::DrawControlBackground(target, position, size);
     const std::string selected = options.empty() ? "(none)" : options[selectedIndex];
