@@ -817,7 +817,7 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
             pos.y >= 0 && pos.y < static_cast<int>(height)) {
             brush.RefreshInfos(panel.GetBrushAmount(), panel.GetSelectedLiquidColor(),
                 panel.GetToolMode(), panel.GetBrushSize(), panel.GetBrushShape());
-            brush.Apply(map, pos.x, pos.y);
+            brush.Apply(map, pos.x, pos.y, panel.GetCustomBrushPattern());
         }
         NextFrame(window);
         panel.Draw(window, texture, previewCenter);

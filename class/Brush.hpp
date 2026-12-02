@@ -1,6 +1,9 @@
 #pragma once
 
 #include <SFML/Graphics.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
 enum class BrushType {
     Liquid,
@@ -11,7 +14,11 @@ enum class BrushType {
 
 enum class BrushShape {
     Circle,
-    Square
+    Square,
+    Triangle,
+    Diamond,
+    Cross,
+    Custom
 };
 
 class Map;
@@ -19,6 +26,8 @@ class Map;
 class Brush
 {
 public:
+    static constexpr std::size_t CustomPatternSize = 16;
+
     Brush();
     ~Brush();
     double GetAmount() const { return amount; }
@@ -28,7 +37,8 @@ public:
     int GetSize() const { return size; }
     void RefreshInfos(double amount, sf::Color color, BrushType type,
         int size, BrushShape shape);
-    void Apply(Map& map, int centerX, int centerY) const;
+    void Apply(Map& map, int centerX, int centerY,
+        const std::vector<std::uint8_t>& customPattern) const;
 private:
     double amount;
     sf::Color color;

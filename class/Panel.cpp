@@ -38,6 +38,13 @@ std::vector<std::string> LiquidNames(const std::vector<LiquidDefinition>& liquid
     return names;
 }
 
+std::vector<std::string> BrushShapeNames(bool includeCustom) {
+    std::vector<std::string> names{"Circle", "Square", "Triangle", "Diamond", "Cross"};
+    if (includeCustom)
+        names.push_back("Custom");
+    return names;
+}
+
 std::string ColorToHex(sf::Color color) {
     const char* digits = "0123456789ABCDEF";
     std::string value = "#000000";
@@ -108,7 +115,8 @@ Panel::Panel()
       toolModes({"Create liquid", "Remove liquid", "Create wall", "Create emitter"}),
       amountTextBox("Amount", "100"),
       brushSize("Brush size", 5, 1, 50),
-      brushShape("Brush shape", {"Circle", "Square"}),
+      brushShape("Brush shape", BrushShapeNames(false)),
+      drawCustomBrushButton("Draw custom brush"),
       speed({"Extremely slow", "Slow", "Normal", "Fast", "Extremely fast"}, 2),
       playButton("Play"),
       stopButton("Stop"),
@@ -269,6 +277,8 @@ bool Panel::HandleEvent(const sf::Event& event, sf::Vector2i mousePosition) {
         AddLiquidFromInput();
     if (removeLiquidButton.HandleEvent(event, panelMouse))
         RemoveSelectedLiquid();
+    if (drawCustomBrushButton.HandleEvent(event, panelMouse))
+        ShowCustomBrushPrompt();
     if (colorButton.HandleEvent(event, panelMouse)) {
         sf::Color chosenColor = selectedColor;
         if (ShowColorPrompt(chosenColor)) {
@@ -358,7 +368,18 @@ int Panel::GetBrushSize() const {
 }
 
 BrushShape Panel::GetBrushShape() const {
-    return brushShape.GetSelectedIndex() == 1 ? BrushShape::Square : BrushShape::Circle;
+    switch (brushShape.GetSelectedIndex()) {
+    case 1: return BrushShape::Square;
+    case 2: return BrushShape::Triangle;
+    case 3: return BrushShape::Diamond;
+    case 4: return BrushShape::Cross;
+    case 5: return BrushShape::Custom;
+    default: return BrushShape::Circle;
+    }
+}
+
+const std::vector<std::uint8_t>& Panel::GetCustomBrushPattern() const {
+    return customBrushPattern;
 }
 
 double Panel::GetSpeedMultiplier() const {
@@ -515,6 +536,10 @@ void Panel::LayoutControls() {
     brushShape.SetSize({controlWidth, 22.0f});
     y += 22.0f + gap;
 
+    drawCustomBrushButton.SetPosition({left, y});
+    drawCustomBrushButton.SetSize({controlWidth, 22.0f});
+    y += 22.0f + gap;
+
     speed.SetPosition({left, y});
     speed.SetSize({controlWidth, 17.0f * 5.0f});
     y += 17.0f * 5.0f + gap;
@@ -598,7 +623,7 @@ void Panel::LayoutControls() {
 std::vector<GUIObject*> Panel::GetControls() {
     std::vector<GUIObject*> controls = {
         &title, &inputStatusLabel, &liquidSelector, &addLiquidButton, &removeLiquidButton, &colorButton,
-        &toolModes, &amountTextBox, &brushSize, &brushShape, &speed,
+        &toolModes, &amountTextBox, &brushSize, &brushShape, &drawCustomBrushButton, &speed,
         &playButton, &stopButton, &stepButton, &pixelAmountLabel, &zoomSlider,
         &zoomPreviewLabel, &liquidTotalsLabel,
         &clearAllButton, &clearSelectedButton, &clearEmittersButton, &saveButton, &loadButton,
@@ -622,6 +647,144 @@ void Panel::AddLiquidFromInput() {
     liquidSelector.SetOptions(LiquidNames(liquids));
     liquidSelector.SetSelectedIndex(liquids.size() - 1);
     LayoutControls();
+}
+
+bool Panel::ShowCustomBrushPrompt() {
+    constexpr int gridSize = static_cast<int>(Brush::CustomPatternSize);
+    constexpr float cellSize = 24.0f;
+    constexpr float gridX = 58.0f;
+    constexpr float gridY = 44.0f;
+
+    sf::RenderWindow prompt(sf::VideoMode({500, 490}), "Draw custom brush",
+        sf::State::Windowed);
+    prompt.setFramerateLimit(30);
+
+    std::vector<std::uint8_t> workingPattern = customBrushPattern;
+    Label instruction("Left click/drag to draw; right click/drag to erase.");
+    instruction.SetPosition({16.0f, 12.0f});
+    instruction.SetSize({468.0f, 18.0f});
+
+    Button clearButton("Clear");
+    clearButton.SetPosition({58.0f, 450.0f});
+    clearButton.SetSize({76.0f, 24.0f});
+
+    Button cancelButton("Cancel");
+    cancelButton.SetPosition({336.0f, 450.0f});
+    cancelButton.SetSize({72.0f, 24.0f});
+
+    Button applyButton("Use brush");
+    applyButton.SetPosition({418.0f, 450.0f});
+    applyButton.SetSize({74.0f, 24.0f});
+
+    Label status;
+    status.SetPosition({58.0f, 430.0f});
+    status.SetSize({384.0f, 16.0f});
+    status.SetColor(sf::Color(255, 155, 125));
+
+    const auto isInsideGrid = [](sf::Vector2i position) {
+        return position.x >= static_cast<int>(gridX) &&
+            position.x < static_cast<int>(gridX + gridSize * cellSize) &&
+            position.y >= static_cast<int>(gridY) &&
+            position.y < static_cast<int>(gridY + gridSize * cellSize);
+    };
+    const auto paintCell = [&](sf::Vector2i position, bool filled) {
+        if (!isInsideGrid(position))
+            return;
+        const int column = static_cast<int>(
+            (static_cast<float>(position.x) - gridX) / cellSize);
+        const int row = static_cast<int>(
+            (static_cast<float>(position.y) - gridY) / cellSize);
+        const std::size_t index = static_cast<std::size_t>(row * gridSize + column);
+        workingPattern[index] = filled ? 1 : 0;
+    };
+
+    bool accepted = false;
+    bool drawing = false;
+    sf::Mouse::Button drawingButton = sf::Mouse::Button::Left;
+    while (prompt.isOpen()) {
+        while (const auto event = prompt.pollEvent()) {
+            if (event->is<sf::Event::Closed>()) {
+                prompt.close();
+                break;
+            }
+
+            if (const auto* pressed = event->getIf<sf::Event::MouseButtonPressed>()) {
+                if (pressed->button == sf::Mouse::Button::Left ||
+                    pressed->button == sf::Mouse::Button::Right) {
+                    drawing = isInsideGrid(pressed->position);
+                    drawingButton = pressed->button;
+                    if (drawing)
+                        paintCell(pressed->position,
+                            drawingButton == sf::Mouse::Button::Left);
+                }
+
+                if (pressed->button == sf::Mouse::Button::Left) {
+                    const sf::Vector2f position(static_cast<float>(pressed->position.x),
+                        static_cast<float>(pressed->position.y));
+                    if (clearButton.HandleEvent(*event, position)) {
+                        std::fill(workingPattern.begin(), workingPattern.end(), 0);
+                        status.SetText("");
+                        drawing = false;
+                    } else if (cancelButton.HandleEvent(*event, position)) {
+                        prompt.close();
+                        break;
+                    } else if (applyButton.HandleEvent(*event, position)) {
+                        if (std::any_of(workingPattern.begin(), workingPattern.end(),
+                                [](std::uint8_t cell) { return cell != 0; })) {
+                            customBrushPattern = std::move(workingPattern);
+                            brushShape.SetOptions(BrushShapeNames(true));
+                            brushShape.SetSelectedIndex(5);
+                            accepted = true;
+                            prompt.close();
+                            break;
+                        }
+                        status.SetText("Draw at least one cell before using the brush.");
+                    }
+                }
+            }
+
+            if (const auto* released = event->getIf<sf::Event::MouseButtonReleased>()) {
+                if (released->button == drawingButton)
+                    drawing = false;
+            }
+
+            if (drawing) {
+                if (const auto* moved = event->getIf<sf::Event::MouseMoved>())
+                    paintCell(moved->position,
+                        drawingButton == sf::Mouse::Button::Left);
+            }
+        }
+
+        if (!prompt.isOpen())
+            break;
+        prompt.clear(sf::Color(50, 50, 50));
+        instruction.Draw(prompt, font);
+
+        sf::RectangleShape gridBackground(
+            {cellSize * gridSize, cellSize * gridSize});
+        gridBackground.setPosition({gridX, gridY});
+        gridBackground.setFillColor(sf::Color(25, 25, 25));
+        prompt.draw(gridBackground);
+        for (int row = 0; row < gridSize; ++row) {
+            for (int column = 0; column < gridSize; ++column) {
+                const std::size_t index =
+                    static_cast<std::size_t>(row * gridSize + column);
+                sf::RectangleShape cell({cellSize - 1.0f, cellSize - 1.0f});
+                cell.setPosition({gridX + column * cellSize, gridY + row * cellSize});
+                cell.setFillColor(workingPattern[index]
+                    ? sf::Color(100, 185, 215) : sf::Color(55, 55, 55));
+                prompt.draw(cell);
+            }
+        }
+
+        clearButton.Draw(prompt, font);
+        cancelButton.Draw(prompt, font);
+        applyButton.Draw(prompt, font);
+        status.Draw(prompt, font);
+        prompt.display();
+    }
+
+    return accepted;
 }
 
 bool Panel::ShowColorPrompt(sf::Color& color) {

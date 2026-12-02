@@ -10,6 +10,7 @@
 #include "GUI/SpinBox.hpp"
 #include "GUI/TextBox.hpp"
 #include <SFML/Graphics.hpp>
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
@@ -38,6 +39,7 @@ public:
     double GetBrushAmount() const;
     int GetBrushSize() const;
     BrushShape GetBrushShape() const;
+    const std::vector<std::uint8_t>& GetCustomBrushPattern() const;
     double GetSpeedMultiplier() const;
     bool IsPlaying() const;
     void SetPlaying(bool playing);
@@ -66,6 +68,7 @@ private:
     void RemoveSelectedLiquid();
     void UpdateValidationStatus();
     bool ShowColorPrompt(sf::Color& color);
+    bool ShowCustomBrushPrompt();
     static bool ParsePositiveNumber(const std::string& value, double& result);
 
     sf::Font font;
@@ -86,6 +89,8 @@ private:
     bool loadRequested = false;
     bool imageLoadRequested = false;
     std::vector<LiquidDefinition> liquids;
+    std::vector<std::uint8_t> customBrushPattern = std::vector<std::uint8_t>(
+        Brush::CustomPatternSize * Brush::CustomPatternSize, 0);
 
     Label title;
     Label inputStatusLabel;
@@ -98,6 +103,7 @@ private:
     TextBox amountTextBox;
     SpinBox brushSize;
     ComboBox brushShape;
+    Button drawCustomBrushButton;
     RadioButtonGroup speed;
     Button playButton;
     Button stopButton;
