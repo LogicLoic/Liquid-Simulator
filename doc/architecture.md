@@ -61,7 +61,9 @@ For every non-wall destination pixel:
 5. Group received amounts by exact SFML color and accumulate their incoming
    direction vectors.
 6. Total opposing liquid colors, retain the strongest liquid, and update the
-   pixel angle from the winning liquid's weighted incoming flow.
+   pixel angle from the winning liquid's weighted incoming flow. If the
+   resultant is balanced, leave the pixel directionless so initial liquid
+   expands symmetrically instead of inheriting an arbitrary default heading.
 7. Write the target amount, color, and direction to `pixels_next`.
 
 The two grids swap after the complete pass. Walls are copied as fixed gray
@@ -76,8 +78,11 @@ A pixel stores:
 - Liquid amount
 - SFML color
 - Wall state
+- Optional direction angle derived from incoming flow
 
-Setting a pixel as a wall automatically sets amount to zero.
+New liquid starts directionless; flow becomes directional only after incoming
+movement establishes a net heading. Setting a pixel as a wall automatically
+sets amount to zero and clears its direction.
 
 `ExpandCalculate` is retained legacy scaffolding and is not used by `Map::Update`.
 

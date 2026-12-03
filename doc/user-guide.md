@@ -82,6 +82,8 @@ The **Flow blend** slider controls directional expansion immediately:
 - `0%` reproduces the original direction-neutral diffusion.
 - `100%` uses the current direction-biased expansion.
 - Intermediate values linearly blend between the two.
+- Newly painted liquid begins without a preferred direction, so the first
+  expansion stays centered rather than favoring an arbitrary axis.
 
 The setting is applied on the next simulation update. When stopped, use **Step**
 to see its effect.

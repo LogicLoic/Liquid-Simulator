@@ -45,6 +45,7 @@ void Map::Update(double directionalBlend) {
             float liquidAmounts[9] = {};
             float liquidDirectionX[9] = {};
             float liquidDirectionY[9] = {};
+            float liquidDirectionMagnitude[9] = {};
             int liquidCount = 0;
 
             const int firstSourceY = y > 0 ? y - 1 : 0;
@@ -124,6 +125,12 @@ void Map::Update(double directionalBlend) {
                     liquidAmounts[colorIndex] += amount;
                     liquidDirectionX[colorIndex] += flowX;
                     liquidDirectionY[colorIndex] += flowY;
+                    if (sourceX == x && sourceY == y) {
+                        if (source.HasDirection())
+                            liquidDirectionMagnitude[colorIndex] += amount;
+                    } else {
+                        liquidDirectionMagnitude[colorIndex] += amount;
+                    }
                 }
             }
 
@@ -136,7 +143,6 @@ void Map::Update(double directionalBlend) {
 
             float targetAmount = 0.0f;
             sf::Color targetColor = pixels[y][x].GetColor();
-            double targetDirection = pixels[y][x].GetDirection();
             if (winningColor >= 0) {
                 for (int i = 0; i < liquidCount; ++i) {
                     if (i != winningColor)
@@ -145,12 +151,6 @@ void Map::Update(double directionalBlend) {
                 targetAmount = liquidAmounts[winningColor] - opposingAmount;
                 if (targetAmount > 0.0f) {
                     targetColor = liquidColors[winningColor];
-                    if (liquidDirectionX[winningColor] != 0.0f ||
-                        liquidDirectionY[winningColor] != 0.0f) {
-                        targetDirection = std::atan2(
-                            liquidDirectionY[winningColor],
-                            liquidDirectionX[winningColor]);
-                    }
                 } else {
                     targetAmount = 0.0f;
                 }
@@ -158,7 +158,20 @@ void Map::Update(double directionalBlend) {
 
             nextRow[x].SetAmount(targetAmount);
             nextRow[x].SetColor(targetColor);
-            nextRow[x].SetDirection(targetDirection);
+            if (targetAmount > 0.0f && winningColor >= 0) {
+                const float directionX = liquidDirectionX[winningColor];
+                const float directionY = liquidDirectionY[winningColor];
+                const float directionMagnitude = std::sqrt(
+                    directionX * directionX + directionY * directionY);
+                if (directionMagnitude >
+                    liquidDirectionMagnitude[winningColor] * 1.0e-4f) {
+                    nextRow[x].SetDirection(std::atan2(directionY, directionX));
+                } else {
+                    nextRow[x].ClearDirection();
+                }
+            } else {
+                nextRow[x].ClearDirection();
+            }
             nextRow[x].SetWall(false);
         }
     }

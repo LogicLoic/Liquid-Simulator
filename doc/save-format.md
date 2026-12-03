@@ -8,8 +8,10 @@ values are IEEE-754 `double` values. Integers use the width declared below.
 ## Compatibility
 
 - Magic: `LSIMAP01`
-- Current version: `2`
-- Version 1 files remain loadable; their pixel directions default to zero.
+- Current version: `3`
+- Versions 1 and 2 remain loadable.
+- Version 1 pixels start directionless. Version 2 has no direction-validity
+  flag, so nonzero angles are restored and zero angles are treated as neutral.
 - Map dimensions: exactly 1100 x 800
 - Maximum liquid definitions: 4096
 - Maximum emitters: 100000
@@ -60,10 +62,12 @@ Repeat `width * height` times, in row-major order:
 | blue | uint8 | Pixel RGB blue |
 | alpha | uint8 | Pixel alpha |
 | isWall | uint8 | 0 or 1 |
-| direction | double | Wave direction in radians (version 2 only) |
+| direction | double | Wave direction in radians (version 2 and later) |
+| hasDirection | uint8 | Whether the angle represents incoming flow (version 3 only) |
 
 Validation requires finite, non-negative amounts. Walls may not store an
-amount. Directions must be finite.
+amount. Directions must be finite and `hasDirection` must be 0 or 1. Directionless
+pixels expand without a preferred angle until incoming flow establishes one.
 
 ## Emitters
 

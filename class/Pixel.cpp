@@ -5,8 +5,9 @@ Pixel::Pixel()
 :
 amount(0.0),
 direction(0.0),
-directionX(1.0),
+directionX(0.0),
 directionY(0.0),
+hasDirection(false),
 neighborCount(0),
 Wall(false)
 {}
@@ -17,6 +18,14 @@ void Pixel::SetDirection(double direction) {
     this->direction = direction;
     directionX = std::cos(direction);
     directionY = std::sin(direction);
+    hasDirection = true;
+}
+
+void Pixel::ClearDirection() {
+    direction = 0.0;
+    directionX = 0.0;
+    directionY = 0.0;
+    hasDirection = false;
 }
 
 void Pixel::ExpandCalculate() {

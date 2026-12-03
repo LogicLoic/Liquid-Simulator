@@ -78,6 +78,7 @@ void Brush::Apply(Map& map, int centerX, int centerY,
                 pixel.SetWall(false);
                 pixel.SetColor(color);
                 pixel.SetAmount(amount);
+                pixel.ClearDirection();
                 break;
             case BrushType::Erase:
                 pixel.SetAmount(0.0);

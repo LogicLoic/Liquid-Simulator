@@ -18,7 +18,7 @@
 
 namespace {
 constexpr char SaveMagic[] = "LSIMAP01";
-constexpr std::uint32_t SaveVersion = 2;
+constexpr std::uint32_t SaveVersion = 3;
 constexpr std::uint32_t MaximumLiquidCount = 4096;
 constexpr std::uint32_t MaximumEmitterCount = 100000;
 constexpr std::uint32_t MaximumLiquidNameLength = 256;
@@ -396,10 +396,14 @@ void Main::ApplyEmitter(const Emitter& emitter, double amount,
     Pixel& pixel = map.GetPixels()[y][x];
     pixel.SetWall(false);
     pixel.SetColor(emitter.GetColor());
-    if (emitter.GetAdditional())
+    if (emitter.GetAdditional()) {
+        if (pixel.GetAmount() <= 0.0)
+            pixel.ClearDirection();
         pixel.SetAmount(pixel.GetAmount() + amount);
-    else
+    } else {
         pixel.SetAmount(amount);
+        pixel.ClearDirection();
+    }
 }
 
 void Main::UpdateEmitters(double deltaTime, unsigned int width, unsigned int height) {
@@ -467,7 +471,8 @@ void Main::SaveMap(sf::RenderWindow& window) {
             const std::uint8_t isWall = pixel.isWall() ? 1 : 0;
             written = written && WriteValue(output, amount) &&
                 WriteColor(output, pixel.GetColor()) && WriteValue(output, isWall) &&
-                WriteValue(output, pixel.GetDirection());
+                WriteValue(output, pixel.GetDirection()) &&
+                WriteValue(output, static_cast<std::uint8_t>(pixel.HasDirection()));
         }
     }
 
@@ -511,7 +516,7 @@ void Main::LoadMap(sf::RenderWindow& window) {
     std::uint8_t isPlaying = 0;
     std::uint64_t savedFrameNumber = 0;
     if (!input || std::string(magic, sizeof(magic)) != SaveMagic ||
-        !ReadValue(input, version) || (version != 1 && version != SaveVersion) ||
+        !ReadValue(input, version) || (version < 1 || version > SaveVersion) ||
         !ReadValue(input, width) || !ReadValue(input, height) ||
         !ReadValue(input, liquidCount) || !ReadValue(input, selectedLiquid) ||
         !ReadValue(input, isPlaying) || !ReadValue(input, savedFrameNumber) ||
@@ -542,17 +547,25 @@ void Main::LoadMap(sf::RenderWindow& window) {
             sf::Color color;
             std::uint8_t isWall = 0;
             double direction = 0.0;
+            std::uint8_t hasDirection = 0;
             if (!ReadValue(input, amount) || !ReadColor(input, color) ||
                 !ReadValue(input, isWall) ||
                 (version >= 2 && !ReadValue(input, direction)) ||
+                (version >= 3 && !ReadValue(input, hasDirection)) ||
                 !std::isfinite(amount) || !std::isfinite(direction) ||
-                amount < 0.0 || isWall > 1 || (isWall != 0 && amount != 0.0)) {
+                amount < 0.0 || isWall > 1 || hasDirection > 1 ||
+                (isWall != 0 && amount != 0.0)) {
                 ShowStateError(window, "The selected save file contains invalid pixel data.");
                 return;
             }
             pixel.SetColor(color);
             pixel.SetAmount(amount);
-            pixel.SetDirection(direction);
+            if ((version >= 3 && hasDirection != 0) ||
+                (version == 2 && direction != 0.0)) {
+                pixel.SetDirection(direction);
+            } else {
+                pixel.ClearDirection();
+            }
             pixel.SetWall(isWall != 0);
         }
     }
