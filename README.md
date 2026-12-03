@@ -1,5 +1,7 @@
 # Liquid Simulator
 
+Full project documentation is available in [doc/README.md](doc/README.md).
+
 ## Build and performance
 
 Run `build.bat` to build with `-O3` and OpenMP enabled. It compiles source files
