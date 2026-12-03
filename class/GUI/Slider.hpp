@@ -5,7 +5,8 @@
 
 class Slider : public GUIObject {
 public:
-    Slider(std::string label, int value, int minimum, int maximum);
+    Slider(std::string label, int value, int minimum, int maximum,
+        std::string valueSuffix = "x");
     void SetPosition(sf::Vector2f position) override;
     void SetSize(sf::Vector2f size) override;
     int GetValue() const;
@@ -16,6 +17,7 @@ private:
     void SetValueFromPosition(float x);
 
     std::string label;
+    std::string valueSuffix;
     int value;
     int minimum;
     int maximum;

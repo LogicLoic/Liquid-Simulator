@@ -12,6 +12,11 @@ public:
     double GetAmount() const  { return amount; }
     void SetAmount(double amount) { this->amount = amount; }
 
+    double GetDirection() const { return direction; }
+    double GetDirectionX() const { return directionX; }
+    double GetDirectionY() const { return directionY; }
+    void SetDirection(double direction);
+
     sf::Color GetColor() const { return color; }
     void SetColor(sf::Color color) { this->color = color; }
 
@@ -24,6 +29,8 @@ public:
 private:
     double amount;
     double direction;
+    double directionX;
+    double directionY;
     sf::Color color;
     std::vector<double> expandAmounts;
     int neighborCount;

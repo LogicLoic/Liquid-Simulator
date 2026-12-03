@@ -1,14 +1,23 @@
 #include "Pixel.hpp"
+#include <cmath>
 
 Pixel::Pixel()
 :
 amount(0.0),
-Wall(false),
+direction(0.0),
+directionX(1.0),
+directionY(0.0),
 neighborCount(0),
-direction(0.0)
+Wall(false)
 {}
 
 Pixel::~Pixel() {}
+
+void Pixel::SetDirection(double direction) {
+    this->direction = direction;
+    directionX = std::cos(direction);
+    directionY = std::sin(direction);
+}
 
 void Pixel::ExpandCalculate() {
     //Ignore direction for now

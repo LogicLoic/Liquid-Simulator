@@ -121,6 +121,7 @@ Panel::Panel()
       playButton("Play"),
       stopButton("Stop"),
       stepButton("Step"),
+      directionalBlendSlider("Flow blend", 100, 0, 100, "%"),
       pixelAmountLabel("Pixel under cursor: 0"),
       zoomSlider("Zoom", 4, 2, 16),
       zoomPreviewLabel("Zoomed cursor view"),
@@ -392,6 +393,10 @@ double Panel::GetSpeedMultiplier() const {
     }
 }
 
+double Panel::GetDirectionalBlend() const {
+    return static_cast<double>(directionalBlendSlider.GetValue()) / 100.0;
+}
+
 bool Panel::IsPlaying() const {
     return playing;
 }
@@ -553,6 +558,10 @@ void Panel::LayoutControls() {
     stepButton.SetSize({thirdWidth, 22.0f});
     y += 25.0f;
 
+    directionalBlendSlider.SetPosition({left, y});
+    directionalBlendSlider.SetSize({controlWidth, 32.0f});
+    y += 35.0f;
+
     pixelAmountLabel.SetPosition({left, y});
     pixelAmountLabel.SetSize({controlWidth, 17.0f});
     y += 19.0f;
@@ -624,7 +633,8 @@ std::vector<GUIObject*> Panel::GetControls() {
     std::vector<GUIObject*> controls = {
         &title, &inputStatusLabel, &liquidSelector, &addLiquidButton, &removeLiquidButton, &colorButton,
         &toolModes, &amountTextBox, &brushSize, &brushShape, &drawCustomBrushButton, &speed,
-        &playButton, &stopButton, &stepButton, &pixelAmountLabel, &zoomSlider,
+        &playButton, &stopButton, &stepButton, &directionalBlendSlider,
+        &pixelAmountLabel, &zoomSlider,
         &zoomPreviewLabel, &liquidTotalsLabel,
         &clearAllButton, &clearSelectedButton, &clearEmittersButton, &saveButton, &loadButton,
         &imageColorLimit, &loadImageButton,

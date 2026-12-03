@@ -41,6 +41,7 @@ public:
     BrushShape GetBrushShape() const;
     const std::vector<std::uint8_t>& GetCustomBrushPattern() const;
     double GetSpeedMultiplier() const;
+    double GetDirectionalBlend() const;
     bool IsPlaying() const;
     void SetPlaying(bool playing);
     double GetMaxRenderingAmount() const;
@@ -108,6 +109,7 @@ private:
     Button playButton;
     Button stopButton;
     Button stepButton;
+    Slider directionalBlendSlider;
     Label pixelAmountLabel;
     Slider zoomSlider;
     Label zoomPreviewLabel;

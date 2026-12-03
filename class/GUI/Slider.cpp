@@ -10,8 +10,10 @@ constexpr float HorizontalPadding = 10.0f;
 constexpr float ThumbRadius = 6.0f;
 }
 
-Slider::Slider(std::string label, int value, int minimum, int maximum)
-    : label(std::move(label)), value(value), minimum(minimum),
+Slider::Slider(std::string label, int value, int minimum, int maximum,
+    std::string valueSuffix)
+    : label(std::move(label)), valueSuffix(std::move(valueSuffix)),
+      value(value), minimum(minimum),
       maximum(std::max(minimum, maximum)) {
     this->value = std::clamp(this->value, this->minimum, this->maximum);
 }
@@ -23,8 +25,8 @@ int Slider::GetValue() const { return value; }
 void Slider::Draw(sf::RenderTarget& target, const sf::Font& font) const {
     gui::DrawControlBackground(target, position, size, sf::Color(50, 50, 50));
     gui::DrawText(target, font, label, {position.x + 4.0f, position.y + 2.0f}, 11);
-    gui::DrawText(target, font, std::to_string(value) + "x",
-        {position.x + size.x - 34.0f, position.y + 2.0f}, 11);
+    gui::DrawText(target, font, std::to_string(value) + valueSuffix,
+        {position.x + size.x - 42.0f, position.y + 2.0f}, 11);
 
     const float trackLeft = position.x + HorizontalPadding + ThumbRadius;
     const float trackRight = std::max(trackLeft,

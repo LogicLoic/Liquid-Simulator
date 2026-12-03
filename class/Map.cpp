@@ -1,4 +1,5 @@
 #include "Map.hpp"
+#include <cmath>
 
 Map::Map(int width, int height)
 :
@@ -17,7 +18,7 @@ height(height)
 Map::~Map() {}
 
 
-void Map::Update() {
+void Map::Update(double directionalBlend) {
     const int width = this->width;
     const int height = this->height;
 
@@ -26,6 +27,9 @@ void Map::Update() {
     static constexpr float weights[8] = {
         1.0f, 1.0f, 1.0f, 1.0f, 0.707f, 0.707f, 0.707f, 0.707f
     };
+    const float directionalStrength = 0.75f * static_cast<float>(
+        std::clamp(directionalBlend, 0.0, 1.0));
+    static constexpr float diffusionRate = 0.05f;
 
     #pragma omp parallel for schedule(static)
     for (int y = 0; y < height; y++) {
@@ -39,6 +43,8 @@ void Map::Update() {
 
             sf::Color liquidColors[9];
             float liquidAmounts[9] = {};
+            float liquidDirectionX[9] = {};
+            float liquidDirectionY[9] = {};
             int liquidCount = 0;
 
             const int firstSourceY = y > 0 ? y - 1 : 0;
@@ -58,25 +64,54 @@ void Map::Update() {
 
                     const sf::Color sourceColor = source.GetColor();
                     float amount = 0.0f;
+                    float flowX = 0.0f;
+                    float flowY = 0.0f;
 
                     if (sourceX == x && sourceY == y) {
                         float totalDistributed = 0.0f;
                         for (int i = 0; i < 8; i++) {
                             const int nx = x + dx[i];
                             const int ny = y + dy[i];
-                            if (nx >= 0 && nx < width && ny >= 0 && ny < height &&
-                                !pixels[ny][nx].isWall())
-                                totalDistributed += value * 0.05f * weights[i];
+                            if (nx < 0 || nx >= width || ny < 0 || ny >= height ||
+                                pixels[ny][nx].isWall())
+                                continue;
+
+                            const float directionX = static_cast<float>(dx[i]);
+                            const float directionY = static_cast<float>(dy[i]);
+                            const float directionLength = std::sqrt(
+                                directionX * directionX + directionY * directionY);
+                            const float alignment =
+                                (directionX * static_cast<float>(source.GetDirectionX()) +
+                                    directionY * static_cast<float>(source.GetDirectionY())) /
+                                directionLength;
+                            const float directionalWeight =
+                                1.0f + directionalStrength * alignment;
+                            totalDistributed += value * diffusionRate * weights[i] *
+                                directionalWeight;
                         }
 
                         amount = value - totalDistributed;
                         if (amount < 0.0f)
                             amount = 0.0f;
+                        flowX = amount * static_cast<float>(source.GetDirectionX());
+                        flowY = amount * static_cast<float>(source.GetDirectionY());
                     } else {
                         const int offsetX = x - sourceX;
                         const int offsetY = y - sourceY;
+                        const float directionX = static_cast<float>(offsetX);
+                        const float directionY = static_cast<float>(offsetY);
+                        const float directionLength = std::sqrt(
+                            directionX * directionX + directionY * directionY);
+                        const float alignment =
+                            (directionX * static_cast<float>(source.GetDirectionX()) +
+                                directionY * static_cast<float>(source.GetDirectionY())) /
+                            directionLength;
+                        const float directionalWeight =
+                            1.0f + directionalStrength * alignment;
                         const float weight = offsetX != 0 && offsetY != 0 ? 0.707f : 1.0f;
-                        amount = value * 0.05f * weight;
+                        amount = value * diffusionRate * weight * directionalWeight;
+                        flowX = amount * directionX / directionLength;
+                        flowY = amount * directionY / directionLength;
                     }
 
                     int colorIndex = 0;
@@ -87,6 +122,8 @@ void Map::Update() {
                         ++liquidCount;
                     }
                     liquidAmounts[colorIndex] += amount;
+                    liquidDirectionX[colorIndex] += flowX;
+                    liquidDirectionY[colorIndex] += flowY;
                 }
             }
 
@@ -99,20 +136,29 @@ void Map::Update() {
 
             float targetAmount = 0.0f;
             sf::Color targetColor = pixels[y][x].GetColor();
+            double targetDirection = pixels[y][x].GetDirection();
             if (winningColor >= 0) {
                 for (int i = 0; i < liquidCount; ++i) {
                     if (i != winningColor)
                         opposingAmount += liquidAmounts[i];
                 }
                 targetAmount = liquidAmounts[winningColor] - opposingAmount;
-                if (targetAmount > 0.0f)
+                if (targetAmount > 0.0f) {
                     targetColor = liquidColors[winningColor];
-                else
+                    if (liquidDirectionX[winningColor] != 0.0f ||
+                        liquidDirectionY[winningColor] != 0.0f) {
+                        targetDirection = std::atan2(
+                            liquidDirectionY[winningColor],
+                            liquidDirectionX[winningColor]);
+                    }
+                } else {
                     targetAmount = 0.0f;
+                }
             }
 
             nextRow[x].SetAmount(targetAmount);
             nextRow[x].SetColor(targetColor);
+            nextRow[x].SetDirection(targetDirection);
             nextRow[x].SetWall(false);
         }
     }

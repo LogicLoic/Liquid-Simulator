@@ -53,9 +53,16 @@ For every non-wall destination pixel:
 1. Inspect its 3 x 3 source neighborhood.
 2. Distribute each neighbor amount using 5% diffusion.
 3. Orthogonal neighbors weight 1.0; diagonal neighbors weight 0.707.
-4. Group received amounts by exact SFML color.
-5. Total opposing liquid colors and retain the strongest liquid.
-6. Write the target amount and color to `pixels_next`.
+4. Bias each outgoing share toward the source pixel's direction. The **Flow
+   blend** setting scales the directional strength from 0 to 0.75; the multiplier
+   is `1 + strength * cos(angle difference)`. At 0, the original
+   direction-neutral diffusion is restored. Angles are in radians, measured
+   from +X toward +Y.
+5. Group received amounts by exact SFML color and accumulate their incoming
+   direction vectors.
+6. Total opposing liquid colors, retain the strongest liquid, and update the
+   pixel angle from the winning liquid's weighted incoming flow.
+7. Write the target amount, color, and direction to `pixels_next`.
 
 The two grids swap after the complete pass. Walls are copied as fixed gray
 pixels and never receive liquid.

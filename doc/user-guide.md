@@ -75,6 +75,17 @@ At values above 1, the main loop performs additional map updates. At 1/16 or
 
 **Step** advances exactly one update while stopped.
 
+## Flow blend
+
+The **Flow blend** slider controls directional expansion immediately:
+
+- `0%` reproduces the original direction-neutral diffusion.
+- `100%` uses the current direction-biased expansion.
+- Intermediate values linearly blend between the two.
+
+The setting is applied on the next simulation update. When stopped, use **Step**
+to see its effect.
+
 ## Pixel inspection and zoom
 
 **Pixel under cursor** shows the current amount or `wall`.

@@ -10,7 +10,7 @@ public:
     ~Map();
     int GetWidth() { return width; }
     int GetHeight() { return height; }
-    void Update();
+    void Update(double directionalBlend = 1.0);
     double GetTotalAmount();
     std::vector<std::vector<Pixel> >& GetPixels() { return pixels; }
 
