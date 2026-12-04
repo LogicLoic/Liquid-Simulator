@@ -56,31 +56,38 @@ public:
 
     bool Update(std::vector<std::vector<Pixel>>& current,
         std::vector<std::vector<Pixel>>& next, int width, int height,
-        double directionalBlend, unsigned int steps) {
+        double directionalBlend, unsigned int steps, bool uploadState,
+        const void* owner) {
         if (failed || !Initialize(width, height))
             return false;
 
         const std::size_t count = static_cast<std::size_t>(width) * height;
-        std::size_t index = 0;
-        for (const auto& row : current) {
-            for (const Pixel& pixel : row) {
-                hostInput[index++] = {
-                    static_cast<float>(pixel.GetAmount()),
-                    static_cast<float>(pixel.GetDirectionX()),
-                    static_cast<float>(pixel.GetDirectionY()),
-                    static_cast<float>(pixel.GetDirection()),
-                    PackColor(pixel.GetColor()),
-                    (pixel.isWall() ? 1u : 0u) | (pixel.HasDirection() ? 2u : 0u)
-                };
+        const bool needsUpload =
+            uploadState || currentOwner != owner || currentStateDevice == 0;
+        CudaDevicePtr currentDevice = needsUpload ? deviceInput : currentStateDevice;
+        CudaDevicePtr nextDevice =
+            currentDevice == deviceInput ? deviceOutput : deviceInput;
+        CudaResult result = 0;
+        if (needsUpload) {
+            std::size_t index = 0;
+            for (const auto& row : current) {
+                for (const Pixel& pixel : row) {
+                    hostInput[index++] = {
+                        static_cast<float>(pixel.GetAmount()),
+                        static_cast<float>(pixel.GetDirectionX()),
+                        static_cast<float>(pixel.GetDirectionY()),
+                        static_cast<float>(pixel.GetDirection()),
+                        PackColor(pixel.GetColor()),
+                        (pixel.isWall() ? 1u : 0u) |
+                            (pixel.HasDirection() ? 2u : 0u)
+                    };
+                }
             }
+            result = copyHostToDevice(
+                currentDevice, hostInput.data(), count * sizeof(CudaPixel));
+            if (result != 0)
+                return Disable("copying simulation state to the GPU", result);
         }
-
-        CudaDevicePtr currentDevice = deviceInput;
-        CudaDevicePtr nextDevice = deviceOutput;
-        CudaResult result = copyHostToDevice(
-            currentDevice, hostInput.data(), count * sizeof(CudaPixel));
-        if (result != 0)
-            return Disable("copying simulation state to the GPU", result);
 
         int kernelWidth = width;
         int kernelHeight = height;
@@ -106,8 +113,10 @@ public:
             hostOutput.data(), currentDevice, count * sizeof(CudaPixel));
         if (result != 0)
             return Disable("copying simulation state from the GPU", result);
+        currentStateDevice = currentDevice;
+        currentOwner = owner;
 
-        index = 0;
+        std::size_t index = 0;
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
                 const CudaPixel& state = hostOutput[index++];
@@ -389,6 +398,8 @@ private:
     CudaFunction kernel = nullptr;
     CudaDevicePtr deviceInput = 0;
     CudaDevicePtr deviceOutput = 0;
+    CudaDevicePtr currentStateDevice = 0;
+    const void* currentOwner = nullptr;
     int gridWidth = 0;
     int gridHeight = 0;
     bool initialized = false;
@@ -447,9 +458,11 @@ void Map::Update(double directionalBlend, unsigned int steps) {
 
 #ifdef _WIN32
     usingCuda = cudaBackend.Update(
-        pixels, pixels_next, width, height, directionalBlend, steps);
+        pixels, pixels_next, width, height, directionalBlend, steps,
+        gpuStateDirty, this);
     if (usingCuda) {
         pixels.swap(pixels_next);
+        gpuStateDirty = false;
         return;
     }
 #else

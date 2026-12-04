@@ -13,7 +13,11 @@ public:
     void Update(double directionalBlend = 1.0, unsigned int steps = 1);
     double GetTotalAmount();
     bool IsUsingCuda() const { return usingCuda; }
-    std::vector<std::vector<Pixel> >& GetPixels() { return pixels; }
+    std::vector<std::vector<Pixel>>& GetPixels() {
+        gpuStateDirty = true;
+        return pixels;
+    }
+    const std::vector<std::vector<Pixel>>& GetPixelsReadOnly() const { return pixels; }
 
 private:
     int width;
@@ -22,4 +26,5 @@ private:
     std::vector<std::vector<Pixel>> pixels_next;
     std::vector<Unit> units;
     bool usingCuda = false;
+    bool gpuStateDirty = true;
 };

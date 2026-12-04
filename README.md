@@ -12,10 +12,11 @@ GPU; the build packages the kernel source beside the executable. No CUDA host
 compiler or MSVC build tools are needed. The window title shows whether
 simulation updates are running on CUDA or using the CPU fallback. Without a
 usable NVIDIA driver or CUDA Toolkit, updates continue on the CPU with OpenMP.
-When several simulation steps are requested in one frame, they stay on the GPU
-and transfer back to the CPU only once. Pixel conversion uses multiple CPU
-threads, while the frame is uploaded and drawn as a single texture instead of
-hundreds of thousands of individual points.
+The simulation state remains resident on the GPU between frames and is uploaded
+again only after edits; multiple steps in one frame are batched before results
+are transferred back. Pixel conversion uses multiple CPU threads, while the
+frame is uploaded and drawn as a single texture instead of hundreds of
+thousands of individual points.
 
 ```mermaid
 ---

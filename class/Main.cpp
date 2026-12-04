@@ -7,6 +7,7 @@
 #include <iostream>
 #include <limits>
 #include <string>
+#include <unordered_map>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -143,6 +144,13 @@ struct ColorHistogramBin {
     std::uint64_t green = 0;
     std::uint64_t blue = 0;
 };
+
+std::uint32_t ColorKey(sf::Color color) {
+    return (static_cast<std::uint32_t>(color.r) << 24) |
+        (static_cast<std::uint32_t>(color.g) << 16) |
+        (static_cast<std::uint32_t>(color.b) << 8) |
+        static_cast<std::uint32_t>(color.a);
+}
 
 struct QuantizationSample {
     sf::Color color;
@@ -306,9 +314,15 @@ Main::Main(unsigned int width, unsigned int height)
 Main::~Main() {}
 
 void Main::NextFrame(sf::RenderWindow& window) {
-    const auto& pixels = map.GetPixels();
+    const auto& pixels = map.GetPixelsReadOnly();
     const auto& liquids = panel.GetLiquids();
     std::vector<double> totals(liquids.size(), 0.0);
+    std::unordered_map<std::uint32_t, std::vector<std::size_t>> liquidIndices;
+    if (liquids.size() > 4) {
+        liquidIndices.reserve(liquids.size());
+        for (std::size_t i = 0; i < liquids.size(); ++i)
+            liquidIndices[ColorKey(liquids[i].color)].push_back(i);
+    }
     const double maxRenderingAmount = panel.GetMaxRenderingAmount();
 
     #pragma omp parallel
@@ -329,9 +343,19 @@ void Main::NextFrame(sf::RenderWindow& window) {
                 framePixels[idx++] = static_cast<std::uint8_t>(intensity * 255.0);
 
                 if (!pixel.isWall()) {
-                    for (std::size_t liquidIndex = 0; liquidIndex < liquids.size(); ++liquidIndex) {
-                        if (pixel.GetColor() == liquids[liquidIndex].color)
-                            threadTotals[liquidIndex] += pixel.GetAmount();
+                    if (liquids.size() <= 4) {
+                        for (std::size_t liquidIndex = 0;
+                            liquidIndex < liquids.size(); ++liquidIndex) {
+                            if (pixel.GetColor() == liquids[liquidIndex].color)
+                                threadTotals[liquidIndex] += pixel.GetAmount();
+                        }
+                    } else {
+                        const auto found = liquidIndices.find(ColorKey(pixel.GetColor()));
+                        if (found != liquidIndices.end()) {
+                            const double amount = pixel.GetAmount();
+                            for (std::size_t liquidIndex : found->second)
+                                threadTotals[liquidIndex] += amount;
+                        }
                     }
                 }
             }
@@ -415,14 +439,18 @@ void Main::UpdateEmitters(double deltaTime, unsigned int width, unsigned int hei
 }
 
 void Main::ClearRequestedPixels() {
+    const bool clearAll = panel.ConsumeClearAll();
+    const bool clearSelected = panel.ConsumeClearSelected();
+    if (!clearAll && !clearSelected)
+        return;
     auto& pixels = map.GetPixels();
-    if (panel.ConsumeClearAll()) {
+    if (clearAll) {
         for (auto& row : pixels) {
             for (Pixel& pixel : row)
                 pixel = Pixel();
         }
     }
-    if (panel.ConsumeClearSelected()) {
+    if (clearSelected) {
         const sf::Color selectedColor = panel.GetSelectedLiquidColor();
         for (auto& row : pixels) {
             for (Pixel& pixel : row) {
@@ -464,7 +492,7 @@ void Main::SaveMap(sf::RenderWindow& window) {
         written = written && WriteString(output, liquid.name) &&
             WriteColor(output, liquid.color);
 
-    const auto& pixels = map.GetPixels();
+    const auto& pixels = map.GetPixelsReadOnly();
     for (const auto& row : pixels) {
         for (const Pixel& pixel : row) {
             const double amount = pixel.GetAmount();
@@ -812,7 +840,7 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
         if (pos.x >= 0 && pos.x < static_cast<int>(width) &&
             pos.y >= 0 && pos.y < static_cast<int>(height)) {
             previewCenter = pos;
-            const Pixel& hoveredPixel = map.GetPixels()[pos.y][pos.x];
+            const Pixel& hoveredPixel = map.GetPixelsReadOnly()[pos.y][pos.x];
             panel.SetPixelAmount(hoveredPixel.GetAmount(), hoveredPixel.isWall(),
                 hoveredPixel.GetColor());
         } else {
