@@ -21,6 +21,13 @@ void Pixel::SetDirection(double direction) {
     hasDirection = true;
 }
 
+void Pixel::SetDirectionComponents(double direction, double directionX, double directionY) {
+    this->direction = direction;
+    this->directionX = directionX;
+    this->directionY = directionY;
+    hasDirection = true;
+}
+
 void Pixel::ClearDirection() {
     direction = 0.0;
     directionX = 0.0;

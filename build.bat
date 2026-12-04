@@ -67,6 +67,7 @@ if exist "release" rmdir /s /q "release"
 mkdir "release"
 
 copy /y "LiquidSimulator.exe" "release\LiquidSimulator.exe" >nul
+copy /y "class\MapCuda.cu" "release\MapCuda.cu" >nul
 
 
 echo.

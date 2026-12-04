@@ -778,7 +778,8 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
 
         if (timer >= 1.0f) {
             int fps = frameCount;
-            window.setTitle("Liquid Simulator - FPS: " + std::to_string(fps));
+            window.setTitle("Liquid Simulator - FPS: " + std::to_string(fps) +
+                (map.IsUsingCuda() ? " - CUDA" : " - CPU"));
 
             frameCount = 0;
             timer = 0.0f;
@@ -820,10 +821,13 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
         const bool advanceFrame = panel.ConsumeFrameAdvance();
         if (panel.IsPlaying()) {
             simulationUpdateAccumulator += panel.GetSpeedMultiplier();
+            unsigned int simulationSteps = 0;
             while (simulationUpdateAccumulator >= 1.0) {
-                map.Update(panel.GetDirectionalBlend());
                 simulationUpdateAccumulator -= 1.0;
+                ++simulationSteps;
             }
+            if (simulationSteps > 0)
+                map.Update(panel.GetDirectionalBlend(), simulationSteps);
             UpdateEmitters(deltaTime, width, height);
         } else if (advanceFrame) {
             map.Update(panel.GetDirectionalBlend());

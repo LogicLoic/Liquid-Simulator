@@ -10,8 +10,9 @@ public:
     ~Map();
     int GetWidth() { return width; }
     int GetHeight() { return height; }
-    void Update(double directionalBlend = 1.0);
+    void Update(double directionalBlend = 1.0, unsigned int steps = 1);
     double GetTotalAmount();
+    bool IsUsingCuda() const { return usingCuda; }
     std::vector<std::vector<Pixel> >& GetPixels() { return pixels; }
 
 private:
@@ -20,4 +21,5 @@ private:
     std::vector<std::vector<Pixel> > pixels;
     std::vector<std::vector<Pixel>> pixels_next;
     std::vector<Unit> units;
+    bool usingCuda = false;
 };

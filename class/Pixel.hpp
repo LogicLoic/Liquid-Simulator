@@ -17,6 +17,7 @@ public:
     double GetDirectionY() const { return directionY; }
     bool HasDirection() const { return hasDirection; }
     void SetDirection(double direction);
+    void SetDirectionComponents(double direction, double directionX, double directionY);
     void ClearDirection();
 
     sf::Color GetColor() const { return color; }

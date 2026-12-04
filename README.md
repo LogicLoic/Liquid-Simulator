@@ -6,9 +6,16 @@ Full project documentation is available in [doc/README.md](doc/README.md).
 
 Run `build.bat` to build with `-O3` and OpenMP enabled. It compiles source files
 in parallel and reuses object files, so subsequent builds only recompile changed
-files and relink when needed. The simulation update and pixel conversion use
-multiple CPU threads, while the frame is uploaded and drawn as a single texture
-instead of hundreds of thousands of individual points.
+files and relink when needed. On Windows, the app compiles its simulation
+kernel with the installed CUDA Toolkit at runtime and loads it on the NVIDIA
+GPU; the build packages the kernel source beside the executable. No CUDA host
+compiler or MSVC build tools are needed. The window title shows whether
+simulation updates are running on CUDA or using the CPU fallback. Without a
+usable NVIDIA driver or CUDA Toolkit, updates continue on the CPU with OpenMP.
+When several simulation steps are requested in one frame, they stay on the GPU
+and transfer back to the CPU only once. Pixel conversion uses multiple CPU
+threads, while the frame is uploaded and drawn as a single texture instead of
+hundreds of thousands of individual points.
 
 ```mermaid
 ---
