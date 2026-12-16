@@ -293,26 +293,72 @@ sf::Color NormalizeBrightness(sf::Color color) {
 }
 }
 
-Main::Main(unsigned int width, unsigned int height)
+Main::Main(unsigned int width, unsigned int height, bool fullscreen)
     : map(width, height),
       texture(sf::Vector2u{width, height}),
       sprite(texture),
       framePixels(static_cast<std::size_t>(width) * height * 4)
     {
-        int panelWidth = width /4;
+        const sf::VideoMode windowMode = fullscreen
+            ? sf::VideoMode::getDesktopMode()
+            : sf::VideoMode({width + width / 4, height});
         sf::RenderWindow window(
-            sf::VideoMode({width + panelWidth, height}),
+            windowMode,
             "Liquid Simulator",
-            sf::State::Windowed
+            fullscreen ? sf::Style::None :
+                sf::Style::Titlebar | sf::Style::Resize | sf::Style::Close,
+            fullscreen ? sf::State::Fullscreen : sf::State::Windowed
         );
         window.setVerticalSyncEnabled(false);
         window.setFramerateLimit(0);
+        UpdateCanvasView(window);
         panel.UpdateLayout(window);
 
         Loop(window, width, height);
 }
 
 Main::~Main() {}
+
+void Main::UpdateCanvasView(sf::RenderWindow& window) {
+    const sf::Vector2u windowSize = window.getSize();
+    if (windowSize.x == 0 || windowSize.y == 0)
+        return;
+
+    constexpr float canvasViewportWidth = 0.8f;
+    const float canvasWidth = static_cast<float>(windowSize.x) * canvasViewportWidth;
+    const float canvasHeight = static_cast<float>(windowSize.y);
+    const float scale = std::min(
+        canvasWidth / static_cast<float>(map.GetWidth()),
+        canvasHeight / static_cast<float>(map.GetHeight()));
+    const sf::Vector2f viewSize(canvasWidth / scale, canvasHeight / scale);
+
+    canvasView.setSize(viewSize);
+    canvasView.setCenter({
+        static_cast<float>(map.GetWidth()) / 2.0f,
+        static_cast<float>(map.GetHeight()) / 2.0f
+    });
+    canvasView.setViewport(sf::FloatRect({0.0f, 0.0f},
+        {canvasViewportWidth, 1.0f}));
+}
+
+bool Main::ScreenToMapPosition(sf::RenderWindow& window,
+    sf::Vector2i screenPosition, sf::Vector2i& mapPosition) {
+    const sf::Vector2u windowSize = window.getSize();
+    if (screenPosition.x < 0 || screenPosition.y < 0 ||
+        screenPosition.x >= static_cast<int>(windowSize.x) ||
+        screenPosition.y >= static_cast<int>(windowSize.y) ||
+        static_cast<float>(screenPosition.x) >= static_cast<float>(windowSize.x) * 0.8f)
+        return false;
+
+    const sf::Vector2f position = window.mapPixelToCoords(screenPosition, canvasView);
+    if (position.x < 0.0f || position.y < 0.0f ||
+        position.x >= static_cast<float>(map.GetWidth()) ||
+        position.y >= static_cast<float>(map.GetHeight()))
+        return false;
+
+    mapPosition = {static_cast<int>(position.x), static_cast<int>(position.y)};
+    return true;
+}
 
 void Main::NextFrame(sf::RenderWindow& window) {
     const auto& pixels = map.GetPixelsReadOnly();
@@ -370,6 +416,7 @@ void Main::NextFrame(sf::RenderWindow& window) {
     }
 
     texture.update(framePixels.data());
+    window.setView(canvasView);
     window.draw(sprite);
 
     panel.SetLiquidTotals(liquids, totals);
@@ -384,16 +431,18 @@ void Main::Event(sf::RenderWindow&window, bool& isDragging) {
             window.close();
         }
 
-        if (event->is<sf::Event::Resized>())
+        if (event->is<sf::Event::Resized>()) {
+            UpdateCanvasView(window);
             panel.UpdateLayout(window);
+        }
 
         if (event->is<sf::Event::MouseButtonPressed>()) {
             auto e = event->getIf<sf::Event::MouseButtonPressed>();
             if (e && e->button == sf::Mouse::Button::Left &&
                 !panel.IsInside(e->position.x)) {
                 if (panel.GetToolMode() == BrushType::Emitter) {
-                    pendingEmitterPosition = e->position;
-                    pendingEmitterPlacement = true;
+                    pendingEmitterPlacement = ScreenToMapPosition(
+                        window, e->position, pendingEmitterPosition);
                     isDragging = false;
                 } else {
                     isDragging = true;
@@ -836,11 +885,11 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
             pendingEmitterPlacement = false;
         }
 
-        const sf::Vector2i pos = sf::Mouse::getPosition(window);
-        if (pos.x >= 0 && pos.x < static_cast<int>(width) &&
-            pos.y >= 0 && pos.y < static_cast<int>(height)) {
-            previewCenter = pos;
-            const Pixel& hoveredPixel = map.GetPixelsReadOnly()[pos.y][pos.x];
+        const sf::Vector2i screenPosition = sf::Mouse::getPosition(window);
+        sf::Vector2i mapPosition;
+        if (ScreenToMapPosition(window, screenPosition, mapPosition)) {
+            previewCenter = mapPosition;
+            const Pixel& hoveredPixel = map.GetPixelsReadOnly()[mapPosition.y][mapPosition.x];
             panel.SetPixelAmount(hoveredPixel.GetAmount(), hoveredPixel.isWall(),
                 hoveredPixel.GetColor());
         } else {
@@ -862,12 +911,11 @@ void Main::Loop(sf::RenderWindow& window, unsigned int width, unsigned int heigh
             UpdateEmitters(1.0 / 60.0, width, height);
         }
 
-        if (isDragging && !panel.IsInside(pos.x) &&
-            pos.x >= 0 && pos.x < static_cast<int>(width) &&
-            pos.y >= 0 && pos.y < static_cast<int>(height)) {
+        if (isDragging && !panel.IsInside(screenPosition.x) &&
+            ScreenToMapPosition(window, screenPosition, mapPosition)) {
             brush.RefreshInfos(panel.GetBrushAmount(), panel.GetSelectedLiquidColor(),
                 panel.GetToolMode(), panel.GetBrushSize(), panel.GetBrushShape());
-            brush.Apply(map, pos.x, pos.y, panel.GetCustomBrushPattern());
+            brush.Apply(map, mapPosition.x, mapPosition.y, panel.GetCustomBrushPattern());
         }
         NextFrame(window);
         panel.Draw(window, texture, previewCenter);

@@ -36,7 +36,7 @@ classDiagram
         -pendingEmitterPlacement: bool
         -pendingEmitterPosition: sf::Vector2i
         -frameNumber: uint64_t
-        +Main(width: unsigned int, height: unsigned int)
+        +Main(width: unsigned int, height: unsigned int, fullscreen: bool)
         +~Main()
         +NextFrame(window: sf::RenderWindow): void
         +Event(window: sf::RenderWindow, isDragging: bool&): void

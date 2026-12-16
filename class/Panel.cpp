@@ -3,10 +3,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <iomanip>
 #include <sstream>
-#include <stdexcept>
+#include "GUI/SystemFont.hpp"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -17,19 +16,6 @@
 #endif
 
 namespace {
-sf::Font LoadPanelFont() {
-    sf::Font font;
-    const char* windowsDirectory = std::getenv("WINDIR");
-    const std::string windowsFont = windowsDirectory
-        ? std::string(windowsDirectory) + "\\Fonts\\arial.ttf"
-        : "C:\\Windows\\Fonts\\arial.ttf";
-    if (!font.openFromFile(windowsFont) &&
-        !font.openFromFile("C:\\Windows\\Fonts\\segoeui.ttf")) {
-        throw std::runtime_error("Unable to load a system font for the simulator panel.");
-    }
-    return font;
-}
-
 std::vector<std::string> LiquidNames(const std::vector<LiquidDefinition>& liquids) {
     std::vector<std::string> names;
     names.reserve(liquids.size());
@@ -104,7 +90,7 @@ bool ParseColorValue(const std::string& value, sf::Color& color) {
 }
 
 Panel::Panel()
-    : font(LoadPanelFont()),
+    : font(gui::LoadSystemFont()),
       liquids{{"Liquid 1", sf::Color(0, 255, 255)}},
       title("LIQUID SIMULATOR"),
       inputStatusLabel(),
@@ -156,11 +142,12 @@ void Panel::UpdateLayout(sf::RenderWindow& window) {
 void Panel::Draw(sf::RenderWindow& window, const sf::Texture& mapTexture,
     sf::Vector2i previewCenter) {
     const sf::View previousView = window.getView();
-    window.setView(previousView);
+    const sf::Vector2u windowSize = window.getSize();
+    window.setView(sf::View(sf::FloatRect({0.0f, 0.0f},
+        {static_cast<float>(windowSize.x), static_cast<float>(windowSize.y)})));
     window.draw(background);
 
     sf::View panelView(sf::FloatRect({xOffset, scrollOffset}, {width, height}));
-    const sf::Vector2u windowSize = window.getSize();
     panelView.setViewport(sf::FloatRect(
         {xOffset / static_cast<float>(windowSize.x), 0.0f},
         {width / static_cast<float>(windowSize.x), 1.0f}));

@@ -4,8 +4,17 @@
 
 ## Main layout
 
-The left 1100 pixels are the simulation map. The right panel contains controls
-and can be scrolled with the mouse wheel.
+On startup, choose the window mode. In **Windowed** mode, set the simulation
+grid width and height (defaults: 1100 x 800); the window is sized to fit the
+grid and its side panel. In **Full screen** mode, the grid is set automatically
+to the desktop resolution, less the panel's 20% width. Grid dimensions are
+limited to 8192 per side; windowed grids are also limited to 2,097,152 cells.
+Canceling the prompt exits without creating the simulation.
+
+The window can be resized. The simulation map keeps its starting resolution and
+scales proportionally to fit the left 80% of the window; unused space is
+letterboxed when the window's aspect ratio differs. The right panel occupies
+the remaining 20% and can be scrolled with the mouse wheel.
 
 ## Liquid types
 
