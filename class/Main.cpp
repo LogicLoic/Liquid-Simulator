@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -100,21 +101,21 @@ bool ChooseStateFile(sf::RenderWindow& window, bool save, std::string& path) {
 #endif
 }
 
-bool ChooseImageFile(sf::RenderWindow& window, std::string& path) {
+bool ChooseImageFile(sf::RenderWindow& window, std::filesystem::path& path) {
 #ifdef _WIN32
-    std::array<char, MAX_PATH> filename = {};
-    OPENFILENAMEA dialog = {};
+    std::array<wchar_t, MAX_PATH> filename = {};
+    OPENFILENAMEW dialog = {};
     dialog.lStructSize = sizeof(dialog);
     dialog.hwndOwner = window.getNativeHandle();
     dialog.lpstrFilter =
-        "Image files (*.png;*.jpg;*.jpeg;*.bmp;*.tga)\0*.png;*.jpg;*.jpeg;*.bmp;*.tga\0"
-        "All files (*.*)\0*.*\0";
+        L"Image files (*.png;*.jpg;*.jpeg;*.bmp;*.tga)\0*.png;*.jpg;*.jpeg;*.bmp;*.tga\0"
+        L"All files (*.*)\0*.*\0";
     dialog.lpstrFile = filename.data();
     dialog.nMaxFile = static_cast<DWORD>(filename.size());
     dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
-    dialog.lpstrTitle = "Load image";
+    dialog.lpstrTitle = L"Load image";
 
-    if (!GetOpenFileNameA(&dialog)) {
+    if (!GetOpenFileNameW(&dialog)) {
         if (CommDlgExtendedError() != 0)
             MessageBoxA(window.getNativeHandle(), "Unable to open the image dialog.",
                 "Liquid Simulator", MB_OK | MB_ICONERROR);
@@ -644,7 +645,7 @@ void Main::LoadMap(sf::RenderWindow& window) {
 }
 
 void Main::ImportImage(sf::RenderWindow& window) {
-    std::string path;
+    std::filesystem::path path;
     if (!ChooseImageFile(window, path))
         return;
 
@@ -732,11 +733,12 @@ void Main::ImportImage(sf::RenderWindow& window) {
     for (std::size_t i = 0; i < palette.size(); ++i)
         liquids.push_back({"Image color " + std::to_string(i + 1), palette[i]});
 
-    std::vector<std::vector<Pixel>> importedPixels(
-        mapHeight, std::vector<Pixel>(mapWidth));
+    auto& importedPixels = map.GetPixels();
     const double maximumAmount = panel.GetMaxRenderingAmount();
     for (unsigned int y = 0; y < mapHeight; ++y) {
         for (unsigned int x = 0; x < mapWidth; ++x) {
+            Pixel& pixel = importedPixels[y][x];
+            pixel = Pixel();
             const sf::Color source = raster[static_cast<std::size_t>(y) * mapWidth + x];
             if (source.a == 0)
                 continue;
@@ -763,13 +765,11 @@ void Main::ImportImage(sf::RenderWindow& window) {
             });
             const double opacity = static_cast<double>(source.a) / 255.0;
             const double intensity = static_cast<double>(brightness) / 255.0 * opacity;
-            Pixel& pixel = importedPixels[y][x];
             pixel.SetColor(palette[nearestColor]);
             pixel.SetAmount(intensity * maximumAmount);
         }
     }
 
-    map.GetPixels() = std::move(importedPixels);
     emitters.clear();
     pendingEmitterPlacement = false;
     panel.SetLiquids(std::move(liquids), 0);
