@@ -1,4 +1,5 @@
 #include "Pixel.hpp"
+#include <algorithm>
 #include <cmath>
 
 Pixel::Pixel()
@@ -35,13 +36,26 @@ void Pixel::ClearDirection() {
     hasDirection = false;
 }
 
+void Pixel::SetNeighborCount(int count) {
+    neighborCount = std::clamp(count, 0, 8);
+}
+
 void Pixel::ExpandCalculate() {
-    //Ignore direction for now
-    int n = neighborCount;
-    double distributedAmount = amount / (n + 1);
-    expandAmounts.clear();
-    for (int i = 0; i < 9; i++) {
-        expandAmounts.push_back(distributedAmount);
+    expandAmounts.fill(amount / (neighborCount + 1));
+}
+
+void Pixel::ExpandCalculate(const std::array<double, 9>& neighborWeights) {
+    double totalWeight = static_cast<double>(neighborCount + 1);
+    for (std::size_t i = 0; i < neighborWeights.size(); ++i) {
+        if (i != 4 && neighborWeights[i] > 0.0)
+            totalWeight += neighborWeights[i] - 1.0;
+    }
+
+    expandAmounts.fill(0.0);
+    expandAmounts[4] = amount / totalWeight;
+    for (std::size_t i = 0; i < neighborWeights.size(); ++i) {
+        if (i != 4 && neighborWeights[i] > 0.0)
+            expandAmounts[i] = amount * neighborWeights[i] / totalWeight;
     }
 }
 

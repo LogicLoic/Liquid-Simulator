@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <string>
 #include <vector>
 #include <SFML/Graphics.hpp>
@@ -23,7 +24,7 @@ public:
     sf::Color GetColor() const { return color; }
     void SetColor(sf::Color color) { this->color = color; }
 
-    std::vector<double> Expand() const { return expandAmounts; }
+    const std::array<double, 9>& Expand() const { return expandAmounts; }
 
     bool isWall() const { return Wall; }
     void SetWall(bool isWall) {
@@ -34,7 +35,9 @@ public:
         }
     }
 
+    void SetNeighborCount(int count);
     void ExpandCalculate();
+    void ExpandCalculate(const std::array<double, 9>& neighborWeights);
 private:
     double amount;
     double direction;
@@ -42,7 +45,7 @@ private:
     double directionY;
     bool hasDirection;
     sf::Color color;
-    std::vector<double> expandAmounts;
+    std::array<double, 9> expandAmounts{};
     int neighborCount;
     bool Wall;
 };

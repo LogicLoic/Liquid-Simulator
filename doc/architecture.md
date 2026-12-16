@@ -50,21 +50,20 @@ Each loop iteration:
 
 For every non-wall destination pixel:
 
-1. Inspect its 3 x 3 source neighborhood.
-2. Distribute each neighbor amount using 5% diffusion.
-3. Orthogonal neighbors weight 1.0; diagonal neighbors weight 0.707.
-4. Bias each outgoing share toward the source pixel's direction. The **Flow
-   blend** setting scales the directional strength from 0 to 0.75; the multiplier
-   is `1 + strength * cos(angle difference)`. At 0, the original
-   direction-neutral diffusion is restored. Angles are in radians, measured
-   from +X toward +Y.
-5. Group received amounts by exact SFML color and accumulate their incoming
+1. Count each non-wall neighbor that can be reached in the 3 x 3 neighborhood.
+   Diagonal movement is blocked when either adjoining cardinal cell is a wall.
+2. `Pixel::ExpandCalculate` divides the source amount among itself and its
+   reachable neighbors. The **Flow blend** setting weights those shares by
+   `1 + strength * cos(angle difference)`, with strength scaled from 0 to 0.75.
+   At 0, all reachable cells receive equal shares. Angles are in radians,
+   measured from +X toward +Y.
+3. Group received amounts by exact SFML color and accumulate their incoming
    direction vectors.
-6. Total opposing liquid colors, retain the strongest liquid, and update the
+4. Total opposing liquid colors, retain the strongest liquid, and update the
    pixel angle from the winning liquid's weighted incoming flow. If the
    resultant is balanced, leave the pixel directionless so initial liquid
    expands symmetrically instead of inheriting an arbitrary default heading.
-7. Write the target amount, color, and direction to `pixels_next`.
+5. Write the target amount, color, and direction to `pixels_next`.
 
 The two grids swap after the complete pass. Walls are copied as fixed gray
 pixels and never receive liquid.
@@ -84,7 +83,7 @@ New liquid starts directionless; flow becomes directional only after incoming
 movement establishes a net heading. Setting a pixel as a wall automatically
 sets amount to zero and clears its direction.
 
-`ExpandCalculate` is retained legacy scaffolding and is not used by `Map::Update`.
+`ExpandCalculate` builds the per-pixel expansion shares used by `Map::Update`.
 
 ## `Brush`
 

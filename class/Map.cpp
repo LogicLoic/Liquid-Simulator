@@ -1,5 +1,6 @@
 #include "Map.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <fstream>
@@ -97,8 +98,18 @@ public:
         const unsigned int gridSize = static_cast<unsigned int>(
             (count + blockSize - 1) / blockSize);
         for (unsigned int step = 0; step < steps; ++step) {
+            void* weightArguments[] = {
+                &currentDevice, &deviceExpansionShares, &kernelWidth,
+                &kernelHeight, &strength
+            };
+            result = launchKernel(expansionKernel, gridSize, 1, 1, blockSize, 1, 1,
+                0, nullptr, weightArguments, nullptr);
+            if (result != 0)
+                return Disable("calculating liquid expansion shares", result);
+
             void* arguments[] = {
-                &currentDevice, &nextDevice, &kernelWidth, &kernelHeight, &strength
+                &currentDevice, &nextDevice, &deviceExpansionShares, &kernelWidth,
+                &kernelHeight
             };
             result = launchKernel(kernel, gridSize, 1, 1, blockSize, 1, 1,
                 0, nullptr, arguments, nullptr);
@@ -246,6 +257,10 @@ private:
         result = moduleGetFunction(&kernel, module, "UpdateKernel");
         if (result != 0)
             return Disable("finding the CUDA simulation kernel", result);
+        result = moduleGetFunction(
+            &expansionKernel, module, "ComputeExpansionShares");
+        if (result != 0)
+            return Disable("finding the CUDA flow calculation kernel", result);
 
         const std::size_t bytes =
             static_cast<std::size_t>(width) * height * sizeof(CudaPixel);
@@ -255,6 +270,10 @@ private:
         result = memAlloc(&deviceOutput, bytes);
         if (result != 0)
             return Disable("allocating GPU output memory", result);
+        result = memAlloc(&deviceExpansionShares,
+            static_cast<std::size_t>(width) * height * 9 * sizeof(float));
+        if (result != 0)
+            return Disable("allocating GPU expansion memory", result);
         hostInput.resize(static_cast<std::size_t>(width) * height);
         hostOutput.resize(static_cast<std::size_t>(width) * height);
         return true;
@@ -372,12 +391,15 @@ private:
     }
 
     void Release() {
+        if (deviceExpansionShares != 0 && memFree)
+            memFree(deviceExpansionShares);
         if (deviceOutput != 0 && memFree)
             memFree(deviceOutput);
         if (deviceInput != 0 && memFree)
             memFree(deviceInput);
         deviceOutput = 0;
         deviceInput = 0;
+        deviceExpansionShares = 0;
         if (module && moduleUnload)
             moduleUnload(module);
         module = nullptr;
@@ -396,8 +418,10 @@ private:
     CudaContext context = nullptr;
     CudaModule module = nullptr;
     CudaFunction kernel = nullptr;
+    CudaFunction expansionKernel = nullptr;
     CudaDevicePtr deviceInput = 0;
     CudaDevicePtr deviceOutput = 0;
+    CudaDevicePtr deviceExpansionShares = 0;
     CudaDevicePtr currentStateDevice = 0;
     const void* currentOwner = nullptr;
     int gridWidth = 0;
@@ -469,16 +493,48 @@ void Map::Update(double directionalBlend, unsigned int steps) {
     usingCuda = false;
 #endif
 
-    static constexpr int dx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
-    static constexpr int dy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
-    static constexpr float weights[8] = {
-        1.0f, 1.0f, 1.0f, 1.0f, 0.707f, 0.707f, 0.707f, 0.707f
-    };
+    static constexpr int dx[9] = {-1, 0, 1, -1, 0, 1, -1, 0, 1};
+    static constexpr int dy[9] = {-1, -1, -1, 0, 0, 0, 1, 1, 1};
     const float directionalStrength = 0.75f * static_cast<float>(
         std::clamp(directionalBlend, 0.0, 1.0));
-    static constexpr float diffusionRate = 0.05f;
 
     for (unsigned int step = 0; step < steps; ++step) {
+    #pragma omp parallel for schedule(static)
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            Pixel& source = pixels[y][x];
+            if (source.isWall()) {
+                source.SetNeighborCount(0);
+                source.ExpandCalculate();
+                continue;
+            }
+
+            std::array<double, 9> neighborWeights = {};
+            int neighborCount = 0;
+            for (int i = 0; i < 9; i++) {
+                if (i == 4)
+                    continue;
+                const int nx = x + dx[i];
+                const int ny = y + dy[i];
+                if (nx < 0 || nx >= width || ny < 0 || ny >= height ||
+                    pixels[ny][nx].isWall())
+                    continue;
+                if (dx[i] != 0 && dy[i] != 0 &&
+                    (pixels[y][nx].isWall() || pixels[ny][x].isWall()))
+                    continue;
+
+                const float alignment =
+                    (dx[i] * static_cast<float>(source.GetDirectionX()) +
+                        dy[i] * static_cast<float>(source.GetDirectionY())) /
+                    (dx[i] != 0 && dy[i] != 0 ? 1.41421356237f : 1.0f);
+                neighborWeights[i] = 1.0f + directionalStrength * alignment;
+                ++neighborCount;
+            }
+            source.SetNeighborCount(neighborCount);
+            source.ExpandCalculate(neighborWeights);
+        }
+    }
+
     #pragma omp parallel for schedule(static)
     for (int y = 0; y < height; y++) {
         auto& nextRow = pixels_next[y];
@@ -507,43 +563,22 @@ void Map::Update(double directionalBlend, unsigned int steps) {
                     const Pixel& source = sourceRow[sourceX];
                     if (source.isWall())
                         continue;
-                    const float value = static_cast<float>(source.GetAmount());
-                    if (value <= 0.0f)
+                    if (sourceX != x && sourceY != y &&
+                        (pixels[sourceY][x].isWall() || pixels[y][sourceX].isWall()))
+                        continue;
+                    const int expansionIndex =
+                        (y - sourceY + 1) * 3 + (x - sourceX + 1);
+                    const double amount = source.Expand()[expansionIndex];
+                    if (amount <= 0.0)
                         continue;
 
                     const sf::Color sourceColor = source.GetColor();
-                    float amount = 0.0f;
                     float flowX = 0.0f;
                     float flowY = 0.0f;
 
                     if (sourceX == x && sourceY == y) {
-                        float totalDistributed = 0.0f;
-                        for (int i = 0; i < 8; i++) {
-                            const int nx = x + dx[i];
-                            const int ny = y + dy[i];
-                            if (nx < 0 || nx >= width || ny < 0 || ny >= height ||
-                                pixels[ny][nx].isWall())
-                                continue;
-
-                            const float directionX = static_cast<float>(dx[i]);
-                            const float directionY = static_cast<float>(dy[i]);
-                            const float directionLength = std::sqrt(
-                                directionX * directionX + directionY * directionY);
-                            const float alignment =
-                                (directionX * static_cast<float>(source.GetDirectionX()) +
-                                    directionY * static_cast<float>(source.GetDirectionY())) /
-                                directionLength;
-                            const float directionalWeight =
-                                1.0f + directionalStrength * alignment;
-                            totalDistributed += value * diffusionRate * weights[i] *
-                                directionalWeight;
-                        }
-
-                        amount = value - totalDistributed;
-                        if (amount < 0.0f)
-                            amount = 0.0f;
-                        flowX = amount * static_cast<float>(source.GetDirectionX());
-                        flowY = amount * static_cast<float>(source.GetDirectionY());
+                        flowX = static_cast<float>(amount * source.GetDirectionX());
+                        flowY = static_cast<float>(amount * source.GetDirectionY());
                     } else {
                         const int offsetX = x - sourceX;
                         const int offsetY = y - sourceY;
@@ -551,16 +586,8 @@ void Map::Update(double directionalBlend, unsigned int steps) {
                         const float directionY = static_cast<float>(offsetY);
                         const float directionLength = std::sqrt(
                             directionX * directionX + directionY * directionY);
-                        const float alignment =
-                            (directionX * static_cast<float>(source.GetDirectionX()) +
-                                directionY * static_cast<float>(source.GetDirectionY())) /
-                            directionLength;
-                        const float directionalWeight =
-                            1.0f + directionalStrength * alignment;
-                        const float weight = offsetX != 0 && offsetY != 0 ? 0.707f : 1.0f;
-                        amount = value * diffusionRate * weight * directionalWeight;
-                        flowX = amount * directionX / directionLength;
-                        flowY = amount * directionY / directionLength;
+                        flowX = static_cast<float>(amount * directionX / directionLength);
+                        flowY = static_cast<float>(amount * directionY / directionLength);
                     }
 
                     int colorIndex = 0;
@@ -570,14 +597,16 @@ void Map::Update(double directionalBlend, unsigned int steps) {
                         liquidColors[liquidCount] = sourceColor;
                         ++liquidCount;
                     }
-                    liquidAmounts[colorIndex] += amount;
+                    liquidAmounts[colorIndex] += static_cast<float>(amount);
                     liquidDirectionX[colorIndex] += flowX;
                     liquidDirectionY[colorIndex] += flowY;
                     if (sourceX == x && sourceY == y) {
                         if (source.HasDirection())
-                            liquidDirectionMagnitude[colorIndex] += amount;
+                            liquidDirectionMagnitude[colorIndex] +=
+                                static_cast<float>(amount);
                     } else {
-                        liquidDirectionMagnitude[colorIndex] += amount;
+                        liquidDirectionMagnitude[colorIndex] +=
+                            static_cast<float>(amount);
                     }
                 }
             }

@@ -11,8 +11,64 @@ __device__ unsigned int GetColorKey(const CudaPixel& pixel) {
     return pixel.color;
 }
 
+extern "C" __global__ void ComputeExpansionShares(const CudaPixel* current,
+    float* expansionShares, int width, int height, float directionalStrength) {
+    const int index = blockIdx.x * blockDim.x + threadIdx.x;
+    const int count = width * height;
+    if (index >= count)
+        return;
+
+    const int x = index % width;
+    const int y = index / width;
+    const CudaPixel& cell = current[index];
+    if ((cell.flags & 1u) != 0) {
+        for (int i = 0; i < 9; ++i)
+            expansionShares[index * 9 + i] = 0.0f;
+        return;
+    }
+
+    const int dx[9] = {-1, 0, 1, -1, 0, 1, -1, 0, 1};
+    const int dy[9] = {-1, -1, -1, 0, 0, 0, 1, 1, 1};
+    float neighborWeights[9] = {};
+    for (int i = 0; i < 9; ++i)
+        expansionShares[index * 9 + i] = 0.0f;
+    int neighborCount = 0;
+    float totalWeight = 1.0f;
+    for (int i = 0; i < 9; ++i) {
+        if (i == 4)
+            continue;
+        const int nx = x + dx[i];
+        const int ny = y + dy[i];
+        if (nx < 0 || nx >= width || ny < 0 || ny >= height ||
+            (current[ny * width + nx].flags & 1u) != 0)
+            continue;
+        if (dx[i] != 0 && dy[i] != 0 &&
+            ((current[y * width + nx].flags & 1u) != 0 ||
+                (current[ny * width + x].flags & 1u) != 0))
+            continue;
+
+        const float inverseLength =
+            dx[i] != 0 && dy[i] != 0 ? 0.7071067811865475f : 1.0f;
+        const float alignment = (dx[i] * cell.directionX +
+            dy[i] * cell.directionY) * inverseLength;
+        const float weight = 1.0f + directionalStrength * alignment;
+        neighborWeights[i] = weight;
+        totalWeight += weight;
+        ++neighborCount;
+    }
+
+    if (neighborCount == 0)
+        totalWeight = 1.0f;
+    expansionShares[index * 9 + 4] = cell.amount / totalWeight;
+    for (int i = 0; i < 9; ++i) {
+        if (i != 4 && neighborWeights[i] > 0.0f)
+            expansionShares[index * 9 + i] =
+                cell.amount * neighborWeights[i] / totalWeight;
+    }
+}
+
 extern "C" __global__ void UpdateKernel(const CudaPixel* current, CudaPixel* next,
-    int width, int height, float directionalStrength) {
+    const float* expansionShares, int width, int height) {
     const int index = blockIdx.x * blockDim.x + threadIdx.x;
     const int count = width * height;
     if (index >= count)
@@ -36,39 +92,25 @@ extern "C" __global__ void UpdateKernel(const CudaPixel* current, CudaPixel* nex
     const int lastSourceY = y + 1 < height ? y + 1 : height - 1;
     const int firstSourceX = x > 0 ? x - 1 : 0;
     const int lastSourceX = x + 1 < width ? x + 1 : width - 1;
-    const int dx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
-    const int dy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
-    const float weights[8] = {1.0f, 1.0f, 1.0f, 1.0f,
-        0.707f, 0.707f, 0.707f, 0.707f};
-
     for (int sourceY = firstSourceY; sourceY <= lastSourceY; ++sourceY) {
         for (int sourceX = firstSourceX; sourceX <= lastSourceX; ++sourceX) {
             const CudaPixel& source = current[sourceY * width + sourceX];
             if ((source.flags & 1u) != 0 || source.amount <= 0.0f)
                 continue;
+            if (sourceX != x && sourceY != y &&
+                ((current[sourceY * width + x].flags & 1u) != 0 ||
+                    (current[y * width + sourceX].flags & 1u) != 0))
+                continue;
 
-            float amount = 0.0f;
+            const int expansionIndex =
+                (y - sourceY + 1) * 3 + (x - sourceX + 1);
+            const float amount = expansionShares[
+                (sourceY * width + sourceX) * 9 + expansionIndex];
+            if (amount <= 0.0f)
+                continue;
             float flowX = 0.0f;
             float flowY = 0.0f;
             if (sourceX == x && sourceY == y) {
-                float distributed = 0.0f;
-                for (int i = 0; i < 8; ++i) {
-                    const int nx = x + dx[i];
-                    const int ny = y + dy[i];
-                    if (nx < 0 || nx >= width || ny < 0 || ny >= height ||
-                        (current[ny * width + nx].flags & 1u) != 0)
-                        continue;
-                    const float inverseLength =
-                        dx[i] != 0 && dy[i] != 0 ? 0.7071067811865475f : 1.0f;
-                    const float alignment =
-                        (dx[i] * source.directionX + dy[i] * source.directionY) *
-                        inverseLength;
-                    distributed += source.amount * 0.05f * weights[i] *
-                        (1.0f + directionalStrength * alignment);
-                }
-                amount = source.amount - distributed;
-                if (amount < 0.0f)
-                    amount = 0.0f;
                 flowX = amount * source.directionX;
                 flowY = amount * source.directionY;
             } else {
@@ -76,12 +118,6 @@ extern "C" __global__ void UpdateKernel(const CudaPixel* current, CudaPixel* nex
                 const int offsetY = y - sourceY;
                 const float inverseLength =
                     offsetX != 0 && offsetY != 0 ? 0.7071067811865475f : 1.0f;
-                const float alignment =
-                    (offsetX * source.directionX + offsetY * source.directionY) *
-                    inverseLength;
-                const float weight = offsetX != 0 && offsetY != 0 ? 0.707f : 1.0f;
-                amount = source.amount * 0.05f * weight *
-                    (1.0f + directionalStrength * alignment);
                 flowX = amount * offsetX * inverseLength;
                 flowY = amount * offsetY * inverseLength;
             }

@@ -68,7 +68,7 @@ classDiagram
         -amount: double
         -direction: double
         -color: sf::Color
-        -expandAmounts: vector<double>
+        -expandAmounts: array<double, 9>
         -neighborCount: int
         -Wall: bool
         +Pixel()
@@ -77,8 +77,10 @@ classDiagram
         +SetAmount(amount: double): void
         +GetColor(): sf::Color
         +SetColor(color: sf::Color): void
-        +Expand(): vector<double>
+        +Expand(): const array<double, 9>&
+        +SetNeighborCount(count: int): void
         +ExpandCalculate(): void
+        +ExpandCalculate(neighborWeights: array<double, 9>): void
         +isWall(): bool
         +SetWall(isWall: bool): void
     }
